@@ -112,7 +112,7 @@ const NeedCardRow = ({ c, now, reply, go }: { c: NeedCard; now: number; reply: b
 );
 /** His items on top; the system's own upkeep under one collapsed row, each kind's reply once (REVIEW-nav 2). */
 const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => void }) => {
-  const { life, upkeep, groups, finished } = splitNeeds(n);
+  const { life, upkeep, groups } = splitNeeds(n);
   return (
     <>
       <h2>Needs you</h2>
@@ -123,12 +123,6 @@ const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => vo
           <summary className="meta"><b>System upkeep ({upkeep.length})</b> · the machine's own housekeeping</summary>
           {groups.map((g) => <div key={g.kind} className="meta"><span className="chip">{NEED_LABEL[g.kind] ?? "Item"}{g.count > 1 ? ` ×${g.count}` : ""}</span><b>→</b> {g.reply}</div>)}
           {upkeep.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply={!groups.length} />)}
-        </details>
-      ) : null}
-      {finished.length ? (
-        <details className="need-upkeep">
-          <summary className="meta"><b>Finished ({finished.length})</b> · nothing needed; check off once seen</summary>
-          {finished.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply={false} />)}
         </details>
       ) : null}
       {!(n.items ?? []).length && !n.private && !n.more && !n.desk_only ? <Empty text="Nothing waits on you." /> : null}

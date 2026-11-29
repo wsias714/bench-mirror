@@ -156,17 +156,16 @@ export interface Decision { title: string; label: string; by: string; at: string
 /** What is about to slip (Bench loop wave L4): a fixed phrase, the item's title and its due date. Read-only. */
 export interface Ahead { why: string; title: string; when: string }
 export interface Handled { what: string; title: string; at: string; undone: boolean; id: string }
-export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; upkeep?: UpkeepGroup[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; /** Code findings handled below Wade overnight: one line of counts (Bench decision levels wave 1, 11-24). */ levels_digest?: string;
+export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; upkeep?: UpkeepGroup[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; /** What stayed below Wade: one line of counts (Bench decision levels, 11-24 and 11-29). */ levels_digest?: string;
   /** Cards that stay on the desktop only (NCPT patient data; Bench 2026-11-19 evening): a count, never a card. */
   desk_only?: number }
 /** System upkeep (Bench REVIEW-nav proposal 2): per kind a count and the one shared reply. */
 export interface UpkeepGroup { kind: string; count: number; reply: string }
-/** His items first; the system's own upkeep collapsed below, each kind's reply said once; then threads that finished
-    and ask nothing (Bench 2026-11-19 evening: "Finishing isn't the same as needing Wade"), to check off once seen. */
-export function splitNeeds(n: Needs): { life: NeedCard[]; upkeep: NeedCard[]; groups: UpkeepGroup[]; finished: NeedCard[] } {
+/** His items first; the system's own upkeep collapsed below, each kind's reply said once. Finished threads are not
+    cards (Bench levels wave 2, 2026-11-29): the digest line under the list counts them. */
+export function splitNeeds(n: Needs): { life: NeedCard[]; upkeep: NeedCard[]; groups: UpkeepGroup[] } {
   const items = n.items ?? [];
-  return { life: items.filter((c) => c.group !== "upkeep" && c.group !== "finished"), upkeep: items.filter((c) => c.group === "upkeep"),
-    groups: n.upkeep ?? [], finished: items.filter((c) => c.group === "finished") };
+  return { life: items.filter((c) => c.group !== "upkeep"), upkeep: items.filter((c) => c.group === "upkeep"), groups: n.upkeep ?? [] };
 }
 /** Tab-bar badge from the one Needs list (Bench REVIEW-nav proposal 1): Today counts every card, other tabs the cards
  * acted on there. An older snapshot without by_tab keeps the old Threads badge. */
@@ -181,7 +180,7 @@ export const NEED_LABEL: Record<string, string> = {
   housekeeping_ok: "Housekeeping OK", approved_stuck: "Approved, not applied", feedback_go: "Feedback: your call",
   feedback_ship: "Feedback: ship?", burn_plan: "Burn plan", deck: "Deck card", feedback_route: "Feedback route",
   held_approval: "Permission held", mail: "Email", job_failed: "Job not working", luna_finding: "Code review finding",
-  thread_finished: "Finished", bench_item: "Task", repeat_ask: "Asked again", registry_held: "Held change", your_words: "Your note",
+  bench_item: "Task", repeat_ask: "Asked again", registry_held: "Held change", your_words: "Your note",
 };
 /** The chip on a card: Bench's own tag, else the kind's word, never a raw kind name (Wade 11-20 saw "bench_item"). */
 export function needChip(c: Pick<NeedCard, "kind" | "label">): string {

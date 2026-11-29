@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, moneyRecat, moneyUndo, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -64,4 +64,11 @@ test("mapping a worksheet carries exactly the two opaque ids", () => {
   assert.deepEqual(hsAttach("a1b2c3d4e5", "0123456789", now, ID),
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "hs_attach", file: "a1b2c3d4e5", entry: "0123456789" });
   assert.equal(sentKey("h", "a1b2c3d4e5"), "h:a1b2c3d4e5");
+});
+
+test("money category edits and undo use exact inbox payloads", () => {
+  assert.deepEqual(moneyRecat("a1b2c3d4e5", "Daily", "Meals", now, ID),
+    { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", bucket: "Daily", category: "Meals" });
+  assert.deepEqual(moneyUndo("a1b2c3d4e5", now, ID),
+    { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "money_recat", txn: "a1b2c3d4e5", undo: true });
 });

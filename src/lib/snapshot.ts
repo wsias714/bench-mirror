@@ -106,6 +106,14 @@ export interface Homeschool {
   records?: { total: number; rows: HsRecord[] } | null;
   sync?: { last_ingest_at: string | null; last_attempt_at: string | null; added: number; ok: boolean; skipped: string | null };
 }
+export interface Money {
+  available: boolean; data_through?: string;
+  today?: { kind: string; label: string; date: string; merchant: string; amount: number | null; bucket: string; usual: number | null; first_seen: string }[];
+  week?: { bucket: string; category: string; this_week: number | null; usual: number | null; ratio: number | null }[];
+  recent?: { id: string; date: string; merchant: string; amount: number | null; bucket: string; category: string }[];
+  choices?: Record<string, string[]> | null;
+  edits?: { at: string; id: string; date: string; merchant: string; amount: number | null; from: string; to: string; undo: boolean; ok: boolean }[];
+}
 /** State of everything (Bench `state`): one row per domain plus System. `next.title` is null for a withheld domain. Read-only. */
 export type StateColor = "red" | "amber" | "green" | "grey";
 export interface StateRow {
@@ -220,7 +228,7 @@ export function todayMore(t: { more?: number; hidden?: number }): string {
 export interface Snapshot {
   schema: number; generated_at: string; stale_after_min: number; read_only: boolean;
   today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number; access?: string[] };
-  deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; state?: StateView;
+  deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; money?: Money; state?: StateView;
   threads: { as_of: string; error: string; needs_you: number; items: Thread[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;
   your_feedback?: { available: boolean; items?: { app: string; text: string; state: string; sent: string }[]; hidden?: number };

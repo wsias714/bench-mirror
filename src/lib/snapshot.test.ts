@@ -119,7 +119,10 @@ test("needs split into his items and system upkeep; an old snapshot is all life"
   assert.deepEqual(s.life.map((c) => c.id), ["a", "c"]);
   assert.deepEqual(s.upkeep.map((c) => c.id), ["b"]);
   assert.equal(s.groups.length, 1);
-  assert.deepEqual(splitNeeds({ available: true }), { life: [], upkeep: [], groups: [] });
+  assert.deepEqual(splitNeeds({ available: true }), { life: [], projects: [], upkeep: [], groups: [] });
+  const p = splitNeeds({ available: true, items: [{ ...it("d"), open_project: "Shed" }, it("e"), { ...it("f"), open_project: "Shed" }] });
+  assert.deepEqual(p.life.map((c) => c.id), ["e"]);
+  assert.deepEqual(p.projects.map((x) => [x.title, x.steps.map((c) => c.id)]), [["Shed", ["d", "f"]]]);
 });
 
 test("Today's 'more on the desktop' line counts the rest and the private rows, untagged", () => {

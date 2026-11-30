@@ -146,6 +146,8 @@ export interface NeedCard {
   /** The card's tag in Wade's words ("Task", "Thread", "Task + Thread" for one matter merged from several sources) and
       whose matter it is ("AWT · 33 Fallingstar", "Personal · home"); both from Bench's fixed word lists (Bench 11-20). */
   label?: string; whose?: string;
+  /** The broad open project this card is a step of ("Garage remodel"); a title from Bench's fixed list (Bench 11-30). */
+  open_project?: string;
 }
 /** "answer" (a TWM interview card, Bench 2026-11-20) sends the typed text as the answer, so it needs the box filled. */
 export type NeedDo = "approve" | "deny" | "answer";
@@ -163,9 +165,15 @@ export interface Needs { available: boolean; generated?: string; count?: number;
 export interface UpkeepGroup { kind: string; count: number; reply: string }
 /** His items first; the system's own upkeep collapsed below, each kind's reply said once. Finished threads are not
     cards (Bench levels wave 2, 2026-11-29): the digest line under the list counts them. */
-export function splitNeeds(n: Needs): { life: NeedCard[]; upkeep: NeedCard[]; groups: UpkeepGroup[] } {
+export function splitNeeds(n: Needs): { life: NeedCard[]; projects: { title: string; steps: NeedCard[] }[]; upkeep: NeedCard[]; groups: UpkeepGroup[] } {
   const items = n.items ?? [];
-  return { life: items.filter((c) => c.group !== "upkeep"), upkeep: items.filter((c) => c.group === "upkeep"), groups: n.upkeep ?? [] };
+  const mine = items.filter((c) => c.group !== "upkeep");
+  const titles = [...new Set(mine.map((c) => c.open_project).filter((t): t is string => !!t))];
+  return {
+    life: mine.filter((c) => !c.open_project),
+    projects: titles.map((title) => ({ title, steps: mine.filter((c) => c.open_project === title) })),
+    upkeep: items.filter((c) => c.group === "upkeep"), groups: n.upkeep ?? [],
+  };
 }
 /** Tab-bar badge from the one Needs list (Bench REVIEW-nav proposal 1): Today counts every card, other tabs the cards
  * acted on there. An older snapshot without by_tab keeps the old Threads badge. */

@@ -112,12 +112,18 @@ const NeedCardRow = ({ c, now, reply, go }: { c: NeedCard; now: number; reply: b
 );
 /** His items on top; the system's own upkeep under one collapsed row, each kind's reply once (REVIEW-nav 2). */
 const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => void }) => {
-  const { life, upkeep, groups } = splitNeeds(n);
+  const { life, projects, upkeep, groups } = splitNeeds(n);
   return (
     <>
       <h2>Needs you</h2>
       <div className="stats">{needsSummary(n)}</div>
       {life.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply go={go} />)}
+      {projects.map((p) => (
+        <details key={p.title} className="need-upkeep" open>
+          <summary className="meta"><b>{p.title}</b> · open project · {p.steps.length} step{p.steps.length === 1 ? "" : "s"}</summary>
+          {p.steps.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply go={go} />)}
+        </details>
+      ))}
       {upkeep.length ? (
         <details className="need-upkeep">
           <summary className="meta"><b>System upkeep ({upkeep.length})</b> · the machine's own housekeeping</summary>

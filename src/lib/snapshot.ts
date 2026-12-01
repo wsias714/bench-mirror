@@ -71,12 +71,14 @@ export interface Twm {
 export interface HsSubject { subject: string; logged: number; scheduled: number; target: number; expected: number }
 export interface HsDay { date: string; weekday: string; total: number; confirmed: number; pending: number; minutes: number; work_sample: boolean }
 export interface HsRecord { date: string; type: string; program: string; subjects: string[]; minutes: number; status: string; work_sample: boolean; has_file: boolean; future: boolean; text: string }
+/** A work sample's number and subject: the same tag on the sample list and on its activity log row. */
+export interface SampleRef { n: number; kind: string; subject: string }
 export interface LpStudent {
   label: string; activities: number; days: number; minutes: number; samples_on_file: number; samples_required: number;
   subjects: { subject: string; minutes: number; target: number; required: boolean }[];
   classes: { name: string; schedule: string; sessions: number; minutes: number }[];
-  samples: { date: string; subjects: string[]; activity: string }[];
-  log: { date: string; activity: string; subjects: string[]; minutes: number }[];
+  samples: { date: string; subjects: string[]; activity: string; ref?: SampleRef }[];
+  log: { date: string; activity: string; subjects: string[]; minutes: number; refs?: SampleRef[] }[];
 }
 export interface LpReport { lp: { id: string; label: string; start: string; end: string; total_days: number }; through: string; students: LpStudent[] }
 export interface LpSubmit {

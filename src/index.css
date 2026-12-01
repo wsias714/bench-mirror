@@ -100,6 +100,8 @@ details.more summary { min-height: 44px; display: flex; align-items: center; col
 .money-head { grid-template-columns: auto 1fr auto; }
 .money-meta { margin: -3px 0 4px 52px; }
 .hs-rec-head > span:nth-child(2) { min-width: 0; padding: 4px 0; }
+.hs-pill { display: inline-block; border: 0; border-radius: 999px; padding: 2px 8px; margin-left: 4px; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.5; color: #fff; white-space: nowrap; }
+button.hs-pill { min-height: 24px; cursor: pointer; }
 
 .chip.warn { border-color: var(--warn); color: var(--warn); } .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); } .chip.dim { opacity: .7; }
 

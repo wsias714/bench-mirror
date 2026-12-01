@@ -68,6 +68,14 @@ function MediaList({ items }: { items: HsMediaItem[] }) {
 
 const pct = (a: number, b: number) => (b ? Math.min(100, Math.round((100 * a) / b)) : 0);
 
+// The school report's subject colours (Bench src/lp_report.py).
+const TAG_COLORS: Record<string, string> = {
+  "Language Arts": "#3b82f6", Math: "#f59e0b", Science: "#10b981", "Social Studies": "#8b5cf6",
+  Arts: "#ec4899", "Physical Education": "#ef4444", "Social-Emotional": "#06b6d4",
+};
+const tagColor = (subject: string) => TAG_COLORS[subject] ?? "#64748b";
+const showSample = (n: number) => document.getElementById(`lp-sample-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+
 /** The school-facing LP report, phone-sized: what Suncoast gets, per student, with names masked by Bench. */
 function LpReportView({ r }: { r: LpReport }) {
   const [i, setI] = useState(0);
@@ -103,11 +111,11 @@ function LpReportView({ r }: { r: LpReport }) {
       </div>}
       {st.samples.length > 0 && <div className="card">
         <div className="t">Work samples on file</div>
-        {st.samples.map((x, k) => <div className="meta" key={k}>{md(x.date)} · {x.subjects.map(short).join(", ")}{x.activity ? ` · ${x.activity}` : ""}</div>)}
+        {st.samples.map((x, k) => <div className="meta" key={k} id={x.ref?.n ? `lp-sample-${x.ref.n}` : undefined}>{x.ref?.n ? <span className="hs-pill" style={{ background: tagColor(x.ref.subject) }}>{x.ref.kind} {x.ref.n}</span> : null} {md(x.date)} · {x.subjects.map(short).join(", ")}{x.activity ? ` · ${x.activity}` : ""}</div>)}
       </div>}
       <button className="link" onClick={() => setLog(!log)} aria-expanded={log}>{log ? "Hide" : "Show"} activity log ({st.log.length})</button>
       {log && <div className="card">
-        {st.log.map((x, k) => <div className="hs-rec-head" style={{ gridTemplateColumns: "44px 1fr auto" }} key={k}><span className="hs-rec-date">{md(x.date)}</span><span>{x.activity}<span className="meta"> {x.subjects.map(short).join(", ")}</span></span><span className="hs-rec-min">{x.minutes ? `${x.minutes} min` : "–"}</span></div>)}
+        {st.log.map((x, k) => <div className="hs-rec-head" style={{ gridTemplateColumns: "44px 1fr auto" }} key={k}><span className="hs-rec-date">{md(x.date)}</span><span>{x.activity}{(x.refs ?? []).map((q) => <button type="button" className="hs-pill" style={{ background: tagColor(q.subject) }} key={q.n} onClick={() => showSample(q.n)}>{q.kind} {q.n} ↑</button>)}<span className="meta"> {x.subjects.map(short).join(", ")}</span></span><span className="hs-rec-min">{x.minutes ? `${x.minutes} min` : "–"}</span></div>)}
       </div>}
     </>
   );

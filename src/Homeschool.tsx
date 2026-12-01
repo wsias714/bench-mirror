@@ -3,6 +3,7 @@ import { agoLabel } from "./lib/snapshot.ts";
 import type { Homeschool, HsMediaItem, HsRecord, HsSubject, LpReport } from "./lib/snapshot.ts";
 import SubmitLpCard from "./SubmitLp.tsx";
 import MapWorksheets from "./MapWorksheets.tsx";
+import YearChart from "./YearChart.tsx";
 import type { Sender } from "./Answer.tsx";
 import { PACE_TEXT, bar, hours, mediaGroups, pace, syncState } from "./lib/homeschool.ts";
 
@@ -105,6 +106,7 @@ function LpReportView({ r }: { r: LpReport }) {
             <div className="hs-track" role="img" aria-label={`${short(x.subject)}: ${x.minutes} of ${x.target} minutes`}><i className="hs-done" style={{ width: `${pct(x.minutes, x.target)}%` }} /></div>
           </div>))}
       </div>
+      {st.year && <YearChart year={st.year} short={short} />}
       {st.classes.length > 0 && <div className="card">
         <div className="t">Enrolled classes</div>
         {st.classes.map((c) => <div className="meta" key={c.name}>{c.name}{c.schedule ? ` · ${c.schedule}` : ""} · {c.sessions} session{c.sessions === 1 ? "" : "s"} · {c.minutes} min</div>)}

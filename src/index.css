@@ -102,6 +102,12 @@ details.more summary { min-height: 44px; display: flex; align-items: center; col
 .hs-rec-head > span:nth-child(2) { min-width: 0; padding: 4px 0; }
 .hs-pill { display: inline-block; border: 0; border-radius: 999px; padding: 2px 8px; margin-left: 4px; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.5; color: #fff; white-space: nowrap; }
 button.hs-pill { min-height: 24px; cursor: pointer; }
+.hs-radar { display: block; width: 100%; max-width: 420px; margin: 0 auto; }
+.hs-radar text { font-size: 11px; fill: currentColor; } .hs-radar .val { font-weight: 700; }
+.hs-radar .grid { fill: none; stroke: var(--line); }
+.hs-radar .through { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.hs-radar .target { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.hs-key { display: inline-block; margin-right: 10px; } .hs-key i { display: inline-block; width: 16px; margin-right: 4px; vertical-align: middle; border-top: 3px solid var(--accent); } .hs-key i.target { border-top: 2px dashed currentColor; }
 
 .chip.warn { border-color: var(--warn); color: var(--warn); } .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); } .chip.dim { opacity: .7; }
 

@@ -73,7 +73,10 @@ export interface HsDay { date: string; weekday: string; total: number; confirmed
 export interface HsRecord { date: string; type: string; program: string; subjects: string[]; minutes: number; status: string; work_sample: boolean; has_file: boolean; future: boolean; text: string }
 /** A work sample's number and subject: the same tag on the sample list and on its activity log row. */
 export interface SampleRef { n: number; kind: string; subject: string }
+/** Minutes per subject for each learning period of the year, with the steady-pace target to date. */
+export interface LpYear { subjects: string[]; target: number[]; periods: { lp: string; to_date: boolean; minutes: number[] }[] }
 export interface LpStudent {
+  year?: LpYear | null;
   label: string; activities: number; days: number; minutes: number; samples_on_file: number; samples_required: number;
   subjects: { subject: string; minutes: number; target: number; required: boolean }[];
   classes: { name: string; schedule: string; sessions: number; minutes: number }[];

@@ -106,7 +106,6 @@ function LpReportView({ r }: { r: LpReport }) {
             <div className="hs-track" role="img" aria-label={`${short(x.subject)}: ${x.minutes} of ${x.target} minutes`}><i className="hs-done" style={{ width: `${pct(x.minutes, x.target)}%` }} /></div>
           </div>))}
       </div>
-      {st.year && <YearChart year={st.year} short={short} />}
       {st.classes.length > 0 && <div className="card">
         <div className="t">Enrolled classes</div>
         {st.classes.map((c) => <div className="meta" key={c.name}>{c.name}{c.schedule ? ` · ${c.schedule}` : ""} · {c.sessions} session{c.sessions === 1 ? "" : "s"} · {c.minutes} min</div>)}
@@ -119,6 +118,7 @@ function LpReportView({ r }: { r: LpReport }) {
       {log && <div className="card">
         {st.log.map((x, k) => <div className="hs-rec-head" style={{ gridTemplateColumns: "44px 1fr auto" }} key={k}><span className="hs-rec-date">{md(x.date)}</span><span>{x.activity}{(x.refs ?? []).map((q) => <button type="button" className="hs-pill" style={{ background: tagColor(q.subject) }} key={q.n} onClick={() => showSample(q.n)}>{q.kind} {q.n} ↑</button>)}<span className="meta"> {x.subjects.map(short).join(", ")}</span></span><span className="hs-rec-min">{x.minutes ? `${x.minutes} min` : "–"}</span></div>)}
       </div>}
+      {st.year && <YearChart year={st.year} short={short} />}
     </>
   );
 }

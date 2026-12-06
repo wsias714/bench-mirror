@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { allocationFlags, balanceSolve, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
+
+// Every figure below is made up.
+const line = (key: string, n12: number, kind: SpendLine["kind"] = "habit", layer: SpendLine["layer"] = "fun"): SpendLine =>
+  ({ key, name: key, layer, kind, n12, n3: n12 / 12, n30: n12 / 12, usual30: n12 / 12 });
+
+const months = Array.from({ length: 24 }, (_, i) => {
+  const y = 2030 + Math.floor(i / 12), mo = (i % 12) + 1;
+  return { month: `${y}-${String(mo).padStart(2, "0")}`, cash: 50000, invested: 100000, net_worth: 200000, net_flow: 0 };
+});
+
+const file = (over: Partial<MoneyFile> = {}): MoneyFile => ({
+  v: 1, built_at: "2030-01-01T00:00:00Z", data_through: "2029-12-31", floor: 20000, ceiling: 80000, cash_now: 50000,
+  income: { take_monthly: 10000, arrivals: [{ month: "2030-03", kind: "Bonus", gross: 40000, net: 24000 }], match_january: 1000 },
+  year: { label: "2030", income_net: 150000, usual_spend: 90000, saved_base: 60000, rate_base: 0.4 },
+  tax: { marginal_rate: 0.4, estimated_year: 30000, room: [{ id: "a", label: "Plan A", limit: 10000, planned: 4000, note: "" }, { id: "b", label: "Plan B", limit: 5000, planned: 5000, note: "" }] },
+  spend: { usual_year: 90000, needs_12m: 60000, lines: [line("rent", 30000, "time", "need"), line("food", 6000), line("trips", 12000, "memory", "rich"), line("gym", 3000, "health", "up")] },
+  trends: [], top_line: {} as MoneyFile["top_line"], insights: [], bills: [],
+  allocation: { classes: [{ name: "Stocks", value: 70 }, { name: "Bonds", value: 30 }], accounts: [{ id: "x", label: "Taxable", kind: "Taxable", value: 1000, cash_pct: 12 }, { id: "y", label: "IRA", kind: "IRA", value: 1000, cash_pct: 1 }], cash_flag_pct: 5, drift_flag_pts: 5 },
+  forecast: { months }, balance_sheet: { now: {}, dec_this: {}, dec_next: {} }, businesses: [],
+  plan: plan(), ...over,
+});
+function plan(over: Partial<PlanState> = {}): PlanState {
+  return {
+    version: 1, updated_at: "", target: 20, plans: [], next_id: 1, names: ["A", "B"], ratings: {}, later: [3, 3], now: {}, budgets: {},
+    min_save: 10, lens: false, use: false, mix_targets: {}, deferral_pct: 0, ...over,
+  };
+}
+const total = (a: number[]) => a.reduce((s, v) => s + v, 0);
+
+test("equal ratings with the lens off return the spent-now amounts", () => {
+  const m = file();
+  const r = balanceSolve(m, plan());
+  [6000, 12000, 3000].forEach((v, i) => assert.ok(Math.abs(r.mid[i] - v) < 1, `line ${i}: ${r.mid[i]}`));
+  assert.ok(Math.abs(r.share[0] - 1) < 1e-6 && Math.abs(r.share[1] - 1) < 1e-6);
+});
+
+test("budgets plus saving sum to the amount available after needs", () => {
+  const m = file();
+  const p = plan({ ratings: { food: [5, 1], trips: [1, 5], gym: [4, 2] }, later: [2, 4], lens: true });
+  const r = balanceSolve(m, p);
+  const B = 150000 - 60000;
+  for (const x of [r.solo[0], r.solo[1], r.mid]) assert.ok(Math.abs(total(x) - B) < 1, String(total(x)));
+});
+
+test("raising a rating never lowers that person's own amount", () => {
+  const m = file();
+  let prev = -Infinity;
+  for (let k = 0; k <= 5; k++) {
+    const r = balanceSolve(m, plan({ ratings: { trips: [k, 3] } }));
+    assert.ok(r.solo[0][1] >= prev - 1e-6, `rating ${k}`);
+    prev = r.solo[0][1];
+  }
+});
+
+test("zero income and all-zero ratings give no NaN", () => {
+  const zero = file({ year: { label: "2030", income_net: 0, usual_spend: 0, saved_base: 0, rate_base: 0 } });
+  const p = plan({ ratings: { food: [0, 0], trips: [0, 0], gym: [0, 0] }, later: [0, 0] });
+  for (const m of [zero, file()]) {
+    const r = balanceSolve(m, p);
+    for (const v of [...r.solo[0], ...r.solo[1], ...r.mid, ...r.share]) assert.ok(Number.isFinite(v));
+    const y = yearSummary(m, p);
+    for (const v of Object.values(y)) assert.ok(Number.isFinite(v));
+  }
+  const empty = file({ spend: { usual_year: 0, needs_12m: 0, lines: [] } });
+  const r = balanceSolve(empty, plan());
+  assert.equal(r.mid.length, 1);
+  assert.ok(Number.isFinite(r.mid[0]));
+});
+
+test("plans reduce cash and net worth by exactly their amount from their month", () => {
+  const m = file();
+  const p = plan({ plans: [{ id: 1, name: "x", amt: 5000, m: 4, on: true }, { id: 2, name: "off", amt: 9999, m: 1, on: false }] });
+  const rows = simulate(m, p);
+  assert.equal(rows.length, 24);
+  rows.forEach((r, i) => {
+    assert.equal(r.cash, i < 4 ? 50000 : 45000);
+    assert.equal(r.net_worth, i < 4 ? 200000 : 195000);
+  });
+  assert.equal(rows[0].free, 25000);
+  assert.equal(rows[23].free, 25000);
+});
+
+test("year summary: budget, left and rates", () => {
+  const p = plan({ plans: [{ id: 1, name: "x", amt: 6000, m: 2, on: true }, { id: 2, name: "next year", amt: 1000, m: 14, on: true }] });
+  const y = yearSummary(file(), p);
+  assert.equal(y.budget, 150000 * 0.8 - 90000);
+  assert.equal(y.planned, 6000);
+  assert.equal(y.left, 30000 - 6000);
+  assert.ok(Math.abs(y.rate_base - 0.4) < 1e-9);
+  assert.ok(Math.abs(y.rate_plans - 54000 / 150000) < 1e-9);
+});
+
+test("budget delta feeds the overlay only when in use", () => {
+  const m = file();
+  const p = plan({ budgets: { food: 3600 } });
+  assert.equal(budgetDelta(m, p), 0);
+  const on = { ...p, use: true };
+  assert.equal(budgetDelta(m, on), -2400);
+  assert.equal(simulate(m, on)[11].cash, 50000 + 2400);
+});
+
+test("allocation, tax room, deferral and formatting", () => {
+  const m = file();
+  const f = allocationFlags(m, plan({ mix_targets: { Stocks: 60, Bonds: 40 } }));
+  assert.deepEqual(f.map((x) => x.id), ["mix:Stocks", "mix:Bonds", "cash:x"]);
+  assert.equal(taxRoom(m).unused, 6000);
+  const d = deferral(m, 25);
+  assert.equal(d.deferred, 10000);
+  assert.equal(d.taxPostponed, 4000);
+  assert.equal(d.cashLower, 6000);
+  assert.equal(fmtK(12345), "$12.3k");
+  assert.equal(fmtK(-950), "-$950");
+  assert.equal(monthLabel("2030-01"), "Jan 30");
+});

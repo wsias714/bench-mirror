@@ -2,6 +2,7 @@
    strict schema (these exact fields) and applies it through its own TWM write functions. Pure helpers,
    so they are testable under node. */
 import type { Remote } from "./remote.ts";
+import type { PlanState } from "./moneyTypes.ts";
 
 /** The only folder the phone ever writes into. */
 export const INBOX_DIR = "/inbox";
@@ -18,7 +19,8 @@ export type Payload =
   | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer"; note: string; fp: string }
   | { v: 1; id: string; kind: "feedback"; created: string; app: "bench-mirror"; fkind: "bug" | "idea" | "other"; fversion: string; text: string }
   | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; bucket: string; category: string }
-  | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true };
+  | { v: 1; id: string; kind: "money_recat"; created: string; txn: string; undo: true }
+  | { v: 1; id: string; kind: "money_plan"; created: string; base_version: number; state: PlanState };
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
 const head = (now: Date, id: string) => ({ v: 1 as const, id, created: now.toISOString() });
@@ -60,6 +62,10 @@ export const moneyRecat = (txn: string, bucket: string, category: string, now = 
   ({ ...head(now, id), kind: "money_recat", txn, bucket, category });
 export const moneyUndo = (txn: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "money_recat", txn, undo: true });
+
+/** The whole editable Money plan; Bench refuses it when base_version is not the plan version it holds. */
+export const moneyPlan = (state: PlanState, base_version: number, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "money_plan", base_version, state });
 
 /** Create-only upload of one payload. Resolves to the file path it wrote. */
 export async function sendToInbox(remote: Remote, p: Payload): Promise<string> {

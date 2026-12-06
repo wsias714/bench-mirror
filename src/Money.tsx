@@ -1,73 +1,93 @@
-import { useState } from "react";
+/* Money: a tabbed shell. Overview, Spending and Plan read money.json (its own file in the app folder);
+   Activity is the snapshot's what-changed / recent rows with recategorize and undo. */
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Money } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
-import { moneyRecat, moneyUndo } from "./lib/inbox.ts";
+import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
+import { cachedMoney, clearSent, lastSent, loadDraft, loadMoney, saveDraft, savePlan, sendStatus, SENT_NOTE } from "./lib/money.ts";
+import { MoneyOverview } from "./MoneyOverview.tsx";
+import { MoneySpending } from "./MoneySpending.tsx";
+import MoneyPlan from "./MoneyPlan.tsx";
+import MoneyActivity from "./MoneyActivity.tsx";
 
-const money = (n: number | null) => n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
-const signed = (n: number | null) => n == null ? "–" : n < 0 ? `-${money(Math.abs(n))}` : money(n);
+type Sub = "overview" | "spending" | "plan" | "activity";
+const SUBS: [Sub, string][] = [["overview", "Overview"], ["spending", "Spending"], ["plan", "Plan"], ["activity", "Activity"]];
+const AUTO_SEND_MS = 4000;
 
-function RecentRow({ row, data, send, can }: { row: NonNullable<Money["recent"]>[number]; data: Money; send: Sender; can: boolean }) {
-  const choices = data.choices;
-  const startBucket = choices && row.bucket in choices ? row.bucket : Object.keys(choices ?? {})[0] ?? row.bucket;
-  const inList = (b: string, c: string) => (choices?.[b] ?? []).includes(c);
-  const [open, setOpen] = useState(false);
-  const [bucket, setBucket] = useState(startBucket);
-  // start on the row's own category only when the picker offers it, so what is shown is what gets sent
-  const [category, setCategory] = useState(inList(startBucket, row.category) ? row.category : choices?.[startBucket]?.[0] ?? "");
-  const [sent, setSent] = useState(false);
-  const [err, setErr] = useState("");
-  const canEdit = choices != null;
-  const categories = choices?.[bucket] ?? [];
-  const unchanged = bucket === row.bucket && category === row.category;
-  const edited = data.edits?.some((e) => e.id === row.id && e.ok && !e.undo) ?? false;
-  const go = async (p: Parameters<Sender>[0]) => {
-    const message = await send(p);
-    setErr(message);
-    setSent(!message);
-  };
-  const submit = () => go(moneyRecat(row.id, bucket, category));
-  const undo = () => go(moneyUndo(row.id));
-  return <div className="hs-rec">
-    <button className="hs-rec-head money-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-      <span className="hs-rec-date">{row.date}</span><span>{row.merchant}</span><span className="hs-rec-min">{money(row.amount)}</span>
-    </button>
-    <div className="meta money-meta">{row.bucket} / {row.category}</div>
-    {open && <div className="hs-rec-body">
-      {canEdit ? <>
-        <label className="field">Bucket<select className="ans" value={bucket} onChange={(e) => { setBucket(e.target.value); setCategory(choices?.[e.target.value]?.[0] ?? ""); }}>
-          {Object.keys(choices ?? {}).map((key) => <option key={key} value={key}>{key}</option>)}
-        </select></label>
-        <label className="field">Category<select className="ans" value={category} onChange={(e) => setCategory(e.target.value)}>
-          {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select></label>
-        <div className="row"><button className="primary" disabled={!can || !category || unchanged || !inList(bucket, category)} onClick={() => void submit()}>Send</button>
-          {edited && <button disabled={!can} onClick={() => void undo()}>Undo my edit</button>}</div>
-      </> : <div className="meta">Editing needs the Tiller dashboard; try again later.</div>}
-      {sent && <div className="meta ok">Sent. Bench applies it within 15 minutes.</div>}
-      {err && <div className="meta err">{err}</div>}
-    </div>}
-  </div>;
-}
+const savedSub = (): Sub => {
+  try {
+    const s = localStorage.getItem("bm-money-tab");
+    return SUBS.some(([k]) => k === s) ? (s as Sub) : "overview";
+  } catch { return "overview"; }
+};
 
 export default function MoneyView({ data, send, can }: { data?: Money; send: Sender; can: boolean }) {
-  if (!data?.available) return <div className="empty">Money is not available yet.</div>;
+  const [sub, setSub] = useState<Sub>(savedSub);
+  const [file, setFile] = useState<MoneyFile | null>(() => cachedMoney().file);
+  const [offline, setOffline] = useState(true);
+  const [error, setError] = useState("");
+  const [draft, setDraft] = useState(loadDraft);
+  const [status, setStatus] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const reload = useCallback(async () => {
+    const r = await loadMoney();
+    if (r.file) setFile(r.file);
+    setOffline(r.offline);
+    setError(r.error);
+    const st = sendStatus(lastSent(), r.file);
+    if (st === "applied") {
+      clearSent();
+      setStatus("");
+      // the plan Bench holds now includes the sent edit; drop the local copy unless newer edits are pending
+      const d = loadDraft();
+      if (d && r.file && d.base < r.file.plan.version && !timer.current) { saveDraft(null); setDraft(null); }
+    } else if (st === "refused") {
+      setStatus("Bench did not apply your last plan change (the plan version did not move). It may have changed elsewhere; your edits are kept here, so check them and send again.");
+    }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+
+  const doSend = useCallback(async (d: { base: number; state: PlanState }) => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    setStatus("Sending…");
+    const err = await savePlan(d.state, d.base);
+    setStatus(err || SENT_NOTE);
+  }, []);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const pick = (s: Sub) => { setSub(s); try { localStorage.setItem("bm-money-tab", s); } catch { /* ignore */ } };
+  const plan = draft?.state ?? file?.plan;
+  const setPlan = (next: PlanState) => {
+    if (!file) return;
+    const d = { base: draft?.base ?? file.plan.version, state: next };
+    setDraft(d);
+    saveDraft(d);
+    setStatus("Edited here, sending shortly…");
+    if (timer.current) clearTimeout(timer.current);
+    if (can) timer.current = setTimeout(() => void doSend(d), AUTO_SEND_MS);
+  };
+  const discard = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; saveDraft(null); setDraft(null); setStatus(""); };
+
   return <>
-    {data.data_through && <div className="stats">Data through {data.data_through}</div>}
-    <h2>What changed</h2>
-    {data.today?.length ? <div className="card">{data.today.map((item, i) => <div className="money-row" key={`${item.date}-${i}`}>
-      <div className="t">{item.label}</div><div>{item.merchant} · {signed(item.amount)}</div>
-      <div className="meta">{item.date}{item.usual != null ? ` · usually ${money(item.usual)}` : ""}</div>
-    </div>)}</div> : <div className="empty">Nothing changed today.</div>}
-    <h2>This week</h2>
-    {data.week?.length ? <div className="card">{data.week.map((item, i) => <div className="money-row" key={`${item.bucket}-${item.category}-${i}`}>
-      <div className="t">{item.category} ({item.bucket})</div>
-      <div>{money(item.this_week)}{item.ratio != null ? ` · ${item.ratio.toFixed(1)}x usual` : ""}</div>
-    </div>)}</div> : <div className="empty">No weekly totals.</div>}
-    <h2>Recent</h2>
-    {data.recent?.length ? <div className="card">{data.recent.map((row) => <RecentRow key={row.id} row={row} data={data} send={send} can={can} />)}</div> : <div className="empty">No recent transactions.</div>}
-    <h2>Your edits</h2>
-    {data.edits?.length ? <div className="card">{data.edits.map((edit, i) => <div className="money-row" key={`${edit.id}-${edit.at}-${i}`}>
-      <div>{edit.date} · {edit.merchant}</div><div className="meta">{edit.undo ? "undone" : `${edit.from} → ${edit.to}`}</div>
-    </div>)}</div> : <div className="empty">No edits yet.</div>}
+    <nav className="mo-seg mo-tabs" role="tablist" aria-label="Money sections">
+      {SUBS.map(([k, label]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => pick(k)}>{label}</button>)}
+    </nav>
+    {sub === "activity" ? <MoneyActivity data={data} send={send} can={can} /> : !file ? <div className="empty">{error || "Loading Money…"}</div> : <>
+      <div className="stats">{offline ? "Offline copy · " : ""}Data through {file.data_through} · built {file.built_at.slice(0, 16).replace("T", " ")}</div>
+      {error && <div className="meta err">{error}</div>}
+      {sub === "overview" && <MoneyOverview m={file} offline={offline} />}
+      {sub === "spending" && <MoneySpending m={file} />}
+      {sub === "plan" && plan && <>
+        <MoneyPlan m={file} plan={plan} setPlan={setPlan} />
+        <div className="card mp-send">
+          <div className="meta" role="status">{status || (draft ? "Edits held here, not sent yet." : "Plan is in sync with Bench.")}</div>
+          {draft && <div className="row">
+            <button className="primary" disabled={!can} onClick={() => void doSend(draft)} aria-label="Send plan edits now">Send now</button>
+            <button onClick={discard} aria-label="Discard plan edits on this phone">Discard my edits</button>
+          </div>}
+        </div>
+      </>}
+    </>}
   </>;
 }

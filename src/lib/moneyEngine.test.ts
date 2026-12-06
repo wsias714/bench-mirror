@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocationFlags, assume, balanceSolve, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { allocationFlags, assume, balanceSolve, itemIndex, itemMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -142,4 +142,26 @@ test("the drift and idle-cash flags follow the plan's assumptions", () => {
   assert.equal(allocationFlags(m, p).filter((f) => f.id.startsWith("cash")).length, 1);   // Taxable holds 12% cash, over the 5% line
   assert.equal(allocationFlags(m, { ...p, cash_pct: 15 }).filter((f) => f.id.startsWith("cash")).length, 0);
   assert.equal(allocationFlags(m, { ...p, cash_pct: 12 }).filter((f) => f.id.startsWith("cash")).length, 1);   // at the line counts, as on Overview
+});
+
+test("a plan item keeps its calendar month when the forecast rolls forward a month", () => {
+  const item = { id: 1, name: "roof", amt: 7000, m: 4, ym: "2030-05", on: true };
+  const before = simulate(file(), plan({ plans: [item] }));
+  const rolled = file({ forecast: { months: months.slice(1) } });                       // a month later: the first month is now 2030-02
+  const after = simulate(rolled, plan({ plans: [item] }));
+  assert.equal(before.find((r) => r.plans > 0)?.month, "2030-05");
+  assert.equal(after.find((r) => r.plans > 0)?.month, "2030-05");
+  assert.equal(itemIndex(rolled, item), 3);
+  // an item from before ym existed has only its count, which does move; that is why ym is stored now
+  assert.equal(itemMonth(rolled, { ...item, ym: undefined }), "2030-06");
+});
+
+test("a plan item whose month is already past is not simulated, and counts in the year only if its month is in it", () => {
+  const m = file({ forecast: { months: months.slice(3) } });                            // forecast now starts 2030-04
+  const past = { id: 1, name: "done", amt: 5000, m: 0, ym: "2030-02", on: true };
+  assert.equal(itemIndex(m, past), -1);
+  assert.equal(simulate(m, plan({ plans: [past] })).every((r) => r.plans === 0), true);
+  assert.equal(yearSummary(m, plan({ plans: [past] })).planned, 5000);                   // still in the plan year, so it still used the year's budget
+  assert.equal(yearSummary(m, plan({ plans: [{ ...past, ym: "2029-11" }] })).planned, 0);   // a different year does not
+  assert.equal(yearSummary(m, plan({ plans: [{ ...past, ym: "2030-06" }] })).planned, 5000);
 });

@@ -1,7 +1,7 @@
 /* Money plan engine: pure functions over money.json and the editable plan (no DOM, testable under node).
    Ported from the Money prototype's sim / year / balSolve / allocFlags so the same inputs give the same results.
    The forecast itself is modelled by the exporter; this file only OVERLAYS the plan on it. */
-import type { AllocFlag, BalanceResult, MoneyFile, PlanState, SimRow, SpendLine, YearSummary } from "./moneyTypes.ts";
+import type { AllocFlag, BalanceResult, MoneyFile, PlanItem, PlanState, SimRow, SpendLine, YearSummary } from "./moneyTypes.ts";
 
 const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -105,19 +105,26 @@ export function budgetDelta(m: MoneyFile, plan: PlanState): number {
 }
 
 // ---- year and forecast overlay ----
-/** Is forecast month index i inside the plan year? Falls back to the first 12 months if the label matches none. */
-function inPlanYear(m: MoneyFile): (i: number) => boolean {
+/** The calendar month a plan item sits in: its own ym, else the forecast month its count points at. */
+export const itemMonth = (m: MoneyFile, x: PlanItem): string => x.ym ?? m.forecast?.months?.[x.m]?.month ?? "";
+/** Where the item falls in the forecast's 24 months; -1 when its month is before the forecast starts or beyond it. */
+export const itemIndex = (m: MoneyFile, x: PlanItem): number => (m.forecast?.months ?? []).slice(0, 24).findIndex((r) => r.month === itemMonth(m, x));
+
+/** Is a plan item inside the plan year? A past month of the year still counts: the year's budget is the whole year.
+    Falls back to the first 12 forecast months if the label matches none. */
+function inPlanYear(m: MoneyFile): (x: PlanItem) => boolean {
   const months = m.forecast?.months ?? [];
   const label = String(m.year?.label ?? "");
   const hit = months.some((r) => r.month.startsWith(label));
-  return (i) => (hit && label ? (months[i]?.month ?? "").startsWith(label) : i < 12);
+  const first12 = new Set(months.slice(0, 12).map((r) => r.month));
+  return (x) => (hit && label ? itemMonth(m, x).startsWith(label) : x.ym ? first12.has(x.ym) : x.m < 12);
 }
 
 export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {
   const income = num(m.year?.income_net);
   const usual = num(m.year?.usual_spend) + budgetDelta(m, plan);
   const inYear = inPlanYear(m);
-  const planned = sum((plan.plans ?? []).filter((x) => x.on && inYear(x.m)).map((x) => num(x.amt)));
+  const planned = sum((plan.plans ?? []).filter((x) => x.on && inYear(x)).map((x) => num(x.amt)));
   const budget = income * (1 - num(plan.target) / 100) - usual;
   const rate = (v: number) => (income > 0 ? v / income : 0);
   return { income, usual, budget, planned, left: budget - planned, rate_base: rate(income - usual), rate_plans: rate(income - usual - planned) };
@@ -127,8 +134,8 @@ export function simulate(m: MoneyFile, plan: PlanState): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;
   let cum = 0;
-  const rows: SimRow[] = months.map((r, i) => {
-    const plans = sum((plan.plans ?? []).filter((x) => x.on && x.m === i).map((x) => num(x.amt)));
+  const rows: SimRow[] = months.map((r) => {
+    const plans = sum((plan.plans ?? []).filter((x) => x.on && itemMonth(m, x) === r.month).map((x) => num(x.amt)));
     cum += plans + extra;
     return { month: r.month, cash: num(r.cash) - cum, net_worth: num(r.net_worth) - cum, plans, extra_spend: extra, free: 0 };
   });

@@ -3,6 +3,9 @@
 import { describeError, dropboxRemote, isAuthError, isConnected, isScopeError } from "./dropbox.ts";
 import { moneyPlan, sendToInbox } from "./inbox.ts";
 import type { MoneyFile, PlanState } from "./moneyTypes.ts";
+import type { Draft, SentMark } from "./moneySend.ts";
+export { afterApplied, nextSendStep, sendStatus } from "./moneySend.ts";
+export type { Draft, SendStep, SentMark } from "./moneySend.ts";
 
 export const MONEY_PATH = "/money.json";
 const CACHE = "bm-money";
@@ -51,13 +54,11 @@ export async function loadMoney(): Promise<Loaded> {
 }
 
 // ---- plan edits: held here until sent ----
-export interface Draft { base: number; state: PlanState }
 export const loadDraft = (): Draft | null => {
   try { const d = JSON.parse(lsGet(DRAFT) ?? "null") as Draft | null; return d && d.state ? d : null; } catch { return null; }
 };
 export const saveDraft = (d: Draft | null) => lsPut(DRAFT, d ? JSON.stringify(d) : null);
 
-export interface SentMark { base: number; at: number }
 export const lastSent = (): SentMark | null => {
   try { return JSON.parse(lsGet(SENT) ?? "null") as SentMark | null; } catch { return null; }
 };
@@ -67,7 +68,7 @@ export const clearSent = () => lsPut(SENT, null);
 export async function savePlan(state: PlanState, baseVersion: number): Promise<string> {
   try {
     await sendToInbox(dropboxRemote(), moneyPlan(state, baseVersion));
-    lsPut(SENT, JSON.stringify({ base: baseVersion, at: Date.now() } satisfies SentMark));
+    lsPut(SENT, JSON.stringify({ base: baseVersion, at: Date.now(), sig: JSON.stringify(state) } satisfies SentMark));
     return "";
   } catch (e) {
     if (isScopeError(e)) return "This Dropbox login is read-only. Open Settings, sign out, and connect again to allow edits.";
@@ -77,9 +78,4 @@ export async function savePlan(state: PlanState, baseVersion: number): Promise<s
 }
 
 export const SENT_NOTE = "Sent, applied on the next Bench tick (up to 15 minutes).";
-/** After a send: applied once the file's plan version moved past the base; refused if it hasn't after 20 minutes. */
-export function sendStatus(sent: SentMark | null, file: MoneyFile | null, now = Date.now()): "none" | "waiting" | "applied" | "refused" {
-  if (!sent || !file) return "none";
-  if (file.plan.version > sent.base) return "applied";
-  return now - sent.at > 20 * 60000 ? "refused" : "waiting";
-}
+

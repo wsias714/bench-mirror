@@ -4,7 +4,7 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import {
-  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, monthLabel, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, itemIndex, itemMonth, monthLabel, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 
@@ -30,7 +30,7 @@ function Spend({ m, plan, setPlan }: P) {
   const add = () => {
     const a = numIn(amt);
     if (!name.trim() || a == null || a <= 0) return;
-    setPlan({ ...plan, plans: [...plan.plans, { id: plan.next_id, name: name.trim().slice(0, 60), amt: Math.round(a), m: mon, on: true }], next_id: plan.next_id + 1 });
+    setPlan({ ...plan, plans: [...plan.plans, { id: plan.next_id, name: name.trim().slice(0, 60), amt: Math.round(a), m: mon, ym: m.forecast.months[mon]?.month, on: true }], next_id: plan.next_id + 1 });
     setName(""); setAmt("");
   };
   const over = rows.findIndex((r) => r.cash > m.ceiling);
@@ -55,15 +55,17 @@ function Spend({ m, plan, setPlan }: P) {
     <div className="card">
       {plan.plans.length === 0 && <div className="meta">No plans yet.</div>}
       {plan.plans.map((x) => {
-        const ok = rows.slice(x.m).every((r) => r.cash >= m.floor);
+        const at = itemIndex(m, x);   // -1: its month is before the forecast starts, so there is nothing left to cover
+        const ok = at < 0 || rows.slice(at).every((r) => r.cash >= m.floor);
+        const go = (i: number) => upd(x.id, (p) => ({ ...p!, m: i, ym: m.forecast.months[i]?.month ?? p!.ym }));
         return <div className="mp-plan" key={x.id}>
           <button className="mp-chk" role="checkbox" aria-checked={x.on} aria-label={`Include ${x.name}`} onClick={() => upd(x.id, (p) => ({ ...p!, on: !p!.on }))}>{x.on ? "✓" : ""}</button>
           <div className="mp-mid"><b>{x.name} · {fmtK(x.amt)}</b>
-            <div className={`meta${x.on && !ok ? " bad" : ""}`}>{!x.on ? "not counted" : ok ? "cash covers it" : "takes cash below your floor"}</div></div>
+            <div className={`meta${x.on && !ok ? " bad" : ""}`}>{!x.on ? "not counted" : at < 0 ? "outside the forecast months" : ok ? "cash covers it" : "takes cash below your floor"}</div></div>
           <div className="mp-ctl">
-            <button aria-label={`Move ${x.name} a month earlier`} disabled={x.m <= 0} onClick={() => upd(x.id, (p) => ({ ...p!, m: Math.max(0, p!.m - 1) }))}>‹</button>
-            <span className="mp-mon">{monthLabel(m.forecast.months[x.m]?.month ?? "")}</span>
-            <button aria-label={`Move ${x.name} a month later`} disabled={x.m >= lastM} onClick={() => upd(x.id, (p) => ({ ...p!, m: Math.min(lastM, p!.m + 1) }))}>›</button>
+            <button aria-label={`Move ${x.name} a month earlier`} disabled={at <= 0} onClick={() => go(at - 1)}>‹</button>
+            <span className="mp-mon">{monthLabel(itemMonth(m, x))}</span>
+            <button aria-label={`Move ${x.name} a month later`} disabled={at < 0 || at >= lastM} onClick={() => go(at + 1)}>›</button>
             <button aria-label={`Remove ${x.name}`} onClick={() => upd(x.id, () => null)}>✕</button>
           </div>
         </div>;
@@ -79,11 +81,11 @@ function Spend({ m, plan, setPlan }: P) {
     </div>
     <h2>Calendar</h2>
     <div className="card">
-      {rows.slice(0, 12).map((r, i) => {
+      {rows.slice(0, 12).map((r) => {
         const chips: [string, string][] = [];
         for (const a of m.income.arrivals) if (a.month === r.month) chips.push(["ok", a.kind]);
         if (r.month.endsWith("-01") && m.income.match_january > 0) chips.push(["", "401(k) match"]);
-        for (const x of plan.plans) if (x.on && x.m === i) chips.push(["warn", x.name]);
+        for (const x of plan.plans) if (x.on && itemMonth(m, x) === r.month) chips.push(["warn", x.name]);
         return <div className="mp-cal" key={r.month}>
           <span className="mp-mon">{monthLabel(r.month)}</span>
           <span className="mp-mid">{chips.length ? chips.map(([c, t], j) => <span key={j} className={`chip ${c}`}>{t}</span>) : <span className="meta">usual month</span>}</span>

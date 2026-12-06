@@ -58,7 +58,9 @@ export interface MoneyFile {
   plan: PlanState;           // saved plan; the editable part
 }
 
-export interface PlanItem { id: number; name: string; amt: number; m: number; on: boolean }   // m = months from the current month, 0-23
+// m = index into forecast.months (0-23) when the item was set; ym = its calendar month. `m` shifts as the forecast rolls
+// forward a month, so the month a plan item sits in is `ym` whenever it has one (items from before ym only have m).
+export interface PlanItem { id: number; name: string; amt: number; m: number; on: boolean; ym?: string }
 
 export interface PlanState {
   version: number;                     // bumped by every save; an edit based on an older one is refused

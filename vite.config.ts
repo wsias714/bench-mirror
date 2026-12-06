@@ -36,7 +36,8 @@ export default defineConfig({
         ],
       },
       // The snapshot is fetched from Dropbox at runtime; only the app shell is precached.
-      workbox: { globPatterns: ["**/*.{js,css,html,png,svg}"] },
+      // Navigations to the Money page are served from its own precached page, never rewritten to Bench Mirror's index.html.
+      workbox: { globPatterns: ["**/*.{js,css,html,png,svg}"], navigateFallbackDenylist: [new RegExp(`^${base}money/`)] },
     }),
     {
       // The PWA plugin adds Bench Mirror's manifest link to every page; the Money page keeps only its own, so it

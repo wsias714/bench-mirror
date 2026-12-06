@@ -29,6 +29,12 @@ test("once the first edit shows in the file, the next goes out rebuilt on the ne
   assert.equal(afterApplied(null, mark), "none");
 });
 
+test("a waiting edit is rebuilt on the saved plan even after the sent mark is gone", () => {
+  // reload clears the mark when the first edit appears in the file, then sends the draft that waited behind it
+  const s = nextSendStep({ base: 4, state: state(25) }, null, file(5), false, NOW);
+  assert.deepEqual(s, { action: "send", draft: { base: 5, state: state(25) }, clearMark: false });
+});
+
 test("an edit that never lands is refused only after 30 minutes, and Send now tries again", () => {
   const mark = { base: 4, at: NOW - min(20), sig: "x" };
   assert.equal(sendStatus(mark, file(4), NOW), "waiting");                                   // 20 minutes is still inside a slow tick

@@ -29,8 +29,10 @@ export function nextSendStep(draft: Draft | null, mark: SentMark | null, file: M
   const st = sendStatus(mark, file, now);
   if (st === "waiting" && !force) return { action: "wait" };
   if (st === "refused" && !force) return { action: "refused" };
-  const moved = st === "applied" || st === "refused";
-  return { action: "send", draft: moved && draft.base < file.plan.version ? { ...draft, base: file.plan.version } : draft, clearMark: moved };
+  // build on the saved plan as it is now. This holds even with no mark left: reload clears the mark once the sent edit
+  // shows in the file, and the newer draft that waited behind it is then sent from here, still carrying the old base.
+  const draftOn = draft.base < file.plan.version ? { ...draft, base: file.plan.version } : draft;
+  return { action: "send", draft: draftOn, clearMark: st === "applied" || st === "refused" };
 }
 
 /** The sent edit has landed: the draft is done if it is exactly what was sent, otherwise newer edits are waiting to go. */

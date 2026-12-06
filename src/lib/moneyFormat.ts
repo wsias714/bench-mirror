@@ -1,5 +1,6 @@
-// Small display helpers for the Money Overview and Spending screens. Pure, no DOM, no engine import.
+// Small display helpers for the Money Overview and Spending screens. Pure, no DOM.
 import type { FlowBreakdown, Layer, MoneyFile } from "./moneyTypes.ts";
+import { yearSummary } from "./moneyEngine.ts";
 
 /** $12.3k style: under $1k whole dollars, under $100k one decimal, then whole k, then M. */
 export function fmtK(n: number | null | undefined): string {
@@ -36,8 +37,7 @@ export function savedSpent(m: MoneyFile): [number, number] {
 
 /** Budget left in the plan year: after-tax income less the savings target, usual spending and plans that are on. */
 export function freeToPlan(m: MoneyFile): number {
-  const planned = m.plan.plans.filter((p) => p.on).reduce((s, p) => s + p.amt, 0);
-  return m.year.income_net * (1 - m.plan.target / 100) - m.year.usual_spend - planned;
+  return yearSummary(m, m.plan).left;   // one rule for the tile and the Plan screen: plan-year plans only, budgets in force
 }
 
 /** Tax-advantaged room not yet planned, summed over accounts (never negative per row). */

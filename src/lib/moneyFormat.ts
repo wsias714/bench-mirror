@@ -29,9 +29,11 @@ export function headerLine(dataThrough: string, builtAt: string): string {
   return time ? `through ${day}, built ${time}` : `through ${day}`;
 }
 
-/** Saved vs spent split from year.rate_base, as whole percents [saved, spent]. */
+/** Saved vs spent split of the plan year's after-tax pay, as whole percents [saved, spent]. Worked out from the two
+    amounts: the file's own rate_base is a percent while the engine's is a fraction, and 1.1 (percent) read as a fraction is 110%. */
 export function savedSpent(m: MoneyFile): [number, number] {
-  const s = Math.max(0, Math.min(100, pctOf(m.year.rate_base)));
+  const { income_net: inc, usual_spend: usual } = m.year;
+  const s = inc > 0 ? Math.max(0, Math.min(100, Math.round(((inc - usual) / inc) * 100))) : 0;
   return [s, 100 - s];
 }
 

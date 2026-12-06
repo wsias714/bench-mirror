@@ -35,8 +35,9 @@ test("header line names the weekday and build time", () => {
 });
 
 test("scorecard helpers", () => {
-  assert.deepEqual(savedSpent(m), [30, 70]);
-  assert.deepEqual(savedSpent({ ...m, year: { ...m.year, rate_base: 42 } }), [42, 58]);
+  assert.deepEqual(savedSpent(m), [50, 50]);   // from the two amounts, whatever unit rate_base is in
+  assert.deepEqual(savedSpent({ ...m, year: { ...m.year, income_net: 200000, usual_spend: 197760, rate_base: 1.12 } }), [1, 99]);   // a 1.1 percent rate must not read as 110%
+  assert.deepEqual(savedSpent({ ...m, year: { ...m.year, income_net: 0 } }), [0, 100]);
   assert.equal(freeToPlan(m), 1000 * 0.8 - 500 - 50);
   assert.equal(taxRoomUnused(m), 60);
   const inv = investmentsToCheck(m);

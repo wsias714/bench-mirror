@@ -3,7 +3,7 @@ import { SNAPSHOT_PATH } from "./config.ts";
 import { resetApp } from "./Boundary.tsx";
 import {
   describeError, dropboxRemote, finishAuthFromUrl, finishAuthWithCode, getAppKey,
-  isAuthError, isConnected, isScopeError, setAppKey, signOut, startAuth,
+  isAuthError, isConnected, setAppKey, signOut, startAuth,
 } from "./lib/dropbox.ts";
 import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
@@ -16,9 +16,8 @@ import StateView from "./State.tsx";
 import CardNotes from "./CardNotes.tsx";
 import NeedActions from "./NeedActions.tsx";
 import type { Sender } from "./Answer.tsx";
-import { sendToInbox } from "./lib/inbox.ts";
+import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
-import type { Payload } from "./lib/inbox.ts";
 
 type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state" | "money";
 const TABS: [Tab, string][] = [["today", "Today"], ["state", "State"], ["money", "Money"], ["deck", "Deck"], ["week", "Week"], ["school", "School"], ["twm", "TWM"], ["threads", "Projects"]];
@@ -154,18 +153,6 @@ const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => vo
     </>
   );
 };
-
-/** The phone's one write: a new file under inbox/. Returns "" or a message to show. */
-async function sendAnswer(p: Payload): Promise<string> {
-  try {
-    await sendToInbox(dropboxRemote(), p);
-    return "";
-  } catch (e) {
-    if (isScopeError(e)) return "This Dropbox login is read-only. Open Settings, sign out, and connect again to allow answers.";
-    if (isAuthError(e)) return "Dropbox login expired. Open Settings and reconnect.";
-    return `Not sent: ${describeError(e)}`;
-  }
-}
 
 function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t: Tab) => void }) {
   if (tab === "state") return <StateView s={s} now={now} />;

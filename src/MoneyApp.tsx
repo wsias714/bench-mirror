@@ -11,10 +11,13 @@ import {
 import { loadCached, saveCached } from "./lib/store.ts";
 import { parseSnapshot } from "./lib/snapshot.ts";
 import type { Snapshot } from "./lib/snapshot.ts";
-import { loadDraft, MONEY_KEYS } from "./lib/money.ts";
+import { MONEY_KEYS } from "./lib/money.ts";
+import { useMoneyData } from "./lib/useMoneyData.ts";
+import type { MoneyData } from "./lib/useMoneyData.ts";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
-import MoneyView from "./Money.tsx";
+import { MoneyScreens } from "./Money.tsx";
+import MoneyAssumptions from "./MoneyAssumptions.tsx";
 
 const readCached = (): Snapshot | null => {
   const t = loadCached();
@@ -49,7 +52,7 @@ function Connect({ onDone }: { onDone: () => void }) {
   </div>;
 }
 
-function Settings({ onClose, onChange, onForget }: { onClose: () => void; onChange: () => void; onForget: () => void }) {
+function Settings({ d, onClose, onChange, onForget }: { d: MoneyData; onClose: () => void; onChange: () => void; onForget: () => void }) {
   const [msg, setMsg] = useState("");
   const connected = isConnected();
   const forget = async () => {
@@ -60,6 +63,7 @@ function Settings({ onClose, onChange, onForget }: { onClose: () => void; onChan
   return <div className="scrim" onClick={onClose}>
     <div className="sheet" onClick={(e) => e.stopPropagation()}>
       <h2>Settings</h2>
+      {connected && <MoneyAssumptions d={d} />}
       <button className="primary" onClick={openFeedback}>Send feedback</button>
       <p className="note">This app reads two files Bench writes to your private Dropbox app folder: the Money figures and the recent activity. It can send plan edits and recategorizations as new files in that folder's inbox; Bench checks and applies them (within about 15 minutes). It can't change anything else.</p>
       {connected ? <button className="danger" onClick={() => void forget()}>Sign out / forget this device</button>
@@ -76,7 +80,7 @@ export default function MoneyApp() {
   const [connected, setConnected] = useState(isConnected());
   const [snap, setSnap] = useState<Snapshot | null>(readCached);
   const [sheet, setSheet] = useState(false);
-  const [round, setRound] = useState(0);          // bumping it reloads the Money screens
+  const d = useMoneyData(connected);
   const hiddenAt = useRef(0);
 
   const loadSnap = useCallback(async () => {
@@ -96,14 +100,14 @@ export default function MoneyApp() {
   useEffect(() => {
     const onVis = () => {
       if (document.visibilityState === "hidden") { hiddenAt.current = Date.now(); return; }
-      // back after a minute or more: refresh, unless plan edits are waiting (a reload would drop their pending send)
-      if (Date.now() - hiddenAt.current > 60_000 && !loadDraft()) { setRound((r) => r + 1); void loadSnap(); }
+      // back after a minute or more: refresh (a reload never touches edits that are waiting to be sent)
+      if (Date.now() - hiddenAt.current > 60_000) { void d.reload(); void loadSnap(); }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [loadSnap]);
+  }, [loadSnap, d.reload]);
 
-  const refresh = () => { if (!loadDraft()) setRound((r) => r + 1); void loadSnap(); };
+  const refresh = () => { void d.reload(); void loadSnap(); };
 
   return <div className="app money-app">
     <div className="top">
@@ -117,13 +121,13 @@ export default function MoneyApp() {
       </div>
     </div>
     {connected
-      ? <MoneyView key={round} data={snap?.money} send={sendAnswer} can={connected} />
+      ? <MoneyScreens d={d} data={snap?.money} send={sendAnswer} can={connected} />
       : <div className="card mn-welcome">
         <div className="t">Connect to see your money</div>
         <p className="meta">One step, once on this device. The figures live in your private Dropbox app folder; nothing is stored anywhere else.</p>
         <Connect onDone={() => setConnected(isConnected())} />
       </div>}
-    {sheet && <Settings onClose={() => setSheet(false)} onChange={() => setConnected(isConnected())}
-      onForget={() => { for (const k of MONEY_KEYS) { try { localStorage.removeItem(k); } catch { /* ignore */ } } setSnap(null); setConnected(false); setSheet(false); }} />}
+    {sheet && <Settings d={d} onClose={() => setSheet(false)} onChange={() => setConnected(isConnected())}
+      onForget={() => { for (const k of MONEY_KEYS) { try { localStorage.removeItem(k); } catch { /* ignore */ } } setSnap(null); setConnected(false); setSheet(false); window.location.reload(); }} />}
   </div>;
 }

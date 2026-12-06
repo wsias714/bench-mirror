@@ -76,6 +76,11 @@ export interface PlanState {
   use: boolean;                        // feed the budgets into Spend, Overview and Outlook
   mix_targets: Record<string, number>; // asset class name -> target percent
   deferral_pct: 0 | 10 | 25 | 50;      // deferred comp what-if on bonus
+  // Assumptions added 12-06. Optional: an older file or build does not carry them; see assume() in moneyEngine.ts.
+  drift_pts?: number;                  // points an asset class may sit off its target before it is flagged (1-50)
+  cash_pct?: number;                   // percent of an account in cash before it is flagged as idle (1-100)
+  floor_pct?: number;                  // Balance never takes a line below this percent of what it is now (0-100)
+  usual_pct?: number;                  // percent over or under usual before 30-day spending is called out (5-100)
 }
 
 // ---- engine (src/lib/moneyEngine.ts, pure functions, no DOM) ----

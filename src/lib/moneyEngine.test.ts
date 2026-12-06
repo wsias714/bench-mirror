@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocationFlags, balanceSolve, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { allocationFlags, assume, balanceSolve, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -115,4 +115,31 @@ test("allocation, tax room, deferral and formatting", () => {
   assert.equal(fmtK(12345), "$12.3k");
   assert.equal(fmtK(-950), "-$950");
   assert.equal(monthLabel("2030-01"), "Jan 30");
+});
+
+test("assumptions: the plan's own value, else the file's, else the default", () => {
+  const m = file();
+  assert.deepEqual(assume(m, plan()), { drift: 5, cash: 5, floor: 35, usual: 20 });
+  assert.deepEqual(assume(m, plan({ drift_pts: 8, cash_pct: 10, floor_pct: 0, usual_pct: 30 })), { drift: 8, cash: 10, floor: 0, usual: 30 });
+  const bare = file({ allocation: { ...m.allocation, drift_flag_pts: null, cash_flag_pct: 7 } });
+  assert.deepEqual(assume(bare, plan()), { drift: 5, cash: 7, floor: 35, usual: 20 });   // the file's idle-cash value stands in until the plan sets one
+  assert.equal(assume(m, plan({ floor_pct: 500 })).floor, 100);                          // never outside 0 to 100
+});
+
+test("a looser line floor lets Balance move a line further; a stricter one pins it", () => {
+  const p = plan({ ratings: { food: [5, 5], trips: [1, 1], gym: [1, 1] }, lens: false });
+  const loose = balanceSolve(file(), { ...p, floor_pct: 0 });
+  const tight = balanceSolve(file(), { ...p, floor_pct: 100 });
+  assert.ok(tight.mid[1] >= 12000 - 1e-6 && tight.mid[2] >= 3000 - 1e-6, "100 percent floor keeps every line at least where it is");
+  assert.ok(loose.mid[1] < tight.mid[1] - 1, "a 0 percent floor lets a low-rated line shrink");
+});
+
+test("the drift and idle-cash flags follow the plan's assumptions", () => {
+  const m = file();
+  const p = plan({ mix_targets: { Stocks: 62 } });                                       // 70% held vs 62% target: 8 points off
+  assert.equal(allocationFlags(m, p).filter((f) => f.id.startsWith("mix")).length, 1);
+  assert.equal(allocationFlags(m, { ...p, drift_pts: 9 }).filter((f) => f.id.startsWith("mix")).length, 0);
+  assert.equal(allocationFlags(m, p).filter((f) => f.id.startsWith("cash")).length, 1);   // Taxable holds 12% cash, over the 5% line
+  assert.equal(allocationFlags(m, { ...p, cash_pct: 15 }).filter((f) => f.id.startsWith("cash")).length, 0);
+  assert.equal(allocationFlags(m, { ...p, cash_pct: 12 }).filter((f) => f.id.startsWith("cash")).length, 1);   // at the line counts, as on Overview
 });

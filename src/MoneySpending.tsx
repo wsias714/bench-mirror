@@ -2,6 +2,7 @@ import { useState } from "react";
 import "./moneyScreens.css";
 import type { MoneyFile, SpendLine } from "./lib/moneyTypes.ts";
 import { centsSaved, fmtK, LAYER_LABEL, vsUsual, waterfallSteps } from "./lib/moneyFormat.ts";
+import { assume } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 
 type Per = "3m" | "12m";
@@ -39,8 +40,8 @@ function HorizonChart({ lines }: { lines: SpendLine[] }) {
   </svg>;
 }
 
-function LineRow({ l }: { l: SpendLine }) {
-  const u = vsUsual(l.n30, l.usual30);
+function LineRow({ l, band }: { l: SpendLine; band: number }) {
+  const u = vsUsual(l.n30, l.usual30, band);
   const max = Math.max(l.n30, l.usual30, 1) * 1.05;
   return <div className="mo-line">
     <div className="mo-split"><span><span className="t">{l.name}</span> <span className={`chip layer-${l.layer}`}>{LAYER_LABEL[l.layer]}</span></span><span className="mo-num t">{fmtK(l.n30)}</span></div>
@@ -90,7 +91,7 @@ export function MoneySpending({ m }: { m: MoneyFile }) {
     </>}
 
     <h2>Categories</h2>
-    {lines.length ? <div className="card">{lines.map((l) => <LineRow key={l.key} l={l} />)}</div> : <div className="empty">No category lines.</div>}
-    <p className="note">Usual is the average of the six 30-day periods before this one. A category is flagged at 20% above.</p>
+    {lines.length ? <div className="card">{lines.map((l) => <LineRow key={l.key} l={l} band={assume(m).usual} />)}</div> : <div className="empty">No category lines.</div>}
+    <p className="note">Usual is the average of the six 30-day periods before this one. A category is flagged at {assume(m).usual}% above (change it in the Money app’s Settings).</p>
   </>;
 }

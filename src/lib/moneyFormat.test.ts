@@ -56,3 +56,15 @@ test("vsUsual flags 20 percent either way", () => {
   assert.deepEqual(vsUsual(70, 100), { state: "below", pct: 30 });
   assert.equal(vsUsual(110, 100).state, "usual");
 });
+
+test("vsUsual follows the band it is given", () => {
+  assert.deepEqual(vsUsual(125, 100), { state: "above", pct: 25 });                      // the default 20 percent band
+  assert.deepEqual(vsUsual(125, 100, 30), { state: "usual", pct: 0 });
+  assert.deepEqual(vsUsual(70, 100, 25), { state: "below", pct: 30 });
+});
+
+test("investmentsToCheck reads the plan's drift and idle-cash assumptions", () => {
+  const n = (over: object) => investmentsToCheck({ ...m, plan: { ...m.plan, ...over } as typeof m.plan }).count;
+  const base = n({});
+  assert.ok(n({ drift_pts: 50, cash_pct: 100 }) < base);
+});

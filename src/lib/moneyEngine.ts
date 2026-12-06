@@ -38,12 +38,24 @@ const rating = (plan: PlanState, key: string, p: 0 | 1) => {
   return Math.max(0, Math.min(5, Math.round(num(r ?? DEFAULT_RATING))));
 };
 
+/** The assumptions the screens judge by: the plan's own value, else what the file carries, else the built-in default. */
+export const DEFAULT_ASSUME = { drift: 5, cash: 5, floor: 35, usual: 20 };
+export function assume(m: MoneyFile, plan: PlanState | undefined = m.plan) {
+  const pos = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+  return {
+    drift: pos(plan?.drift_pts) ?? pos(m.allocation?.drift_flag_pts) ?? DEFAULT_ASSUME.drift,
+    cash: pos(plan?.cash_pct) ?? pos(m.allocation?.cash_flag_pct) ?? DEFAULT_ASSUME.cash,
+    floor: typeof plan?.floor_pct === "number" && Number.isFinite(plan.floor_pct) ? Math.max(0, Math.min(100, plan.floor_pct)) : DEFAULT_ASSUME.floor,
+    usual: pos(plan?.usual_pct) ?? DEFAULT_ASSUME.usual,
+  };
+}
+
 export function balanceSolve(m: MoneyFile, plan: PlanState): BalanceResult {
   const lines = scoredLines(m), n = lines.length;
   const now = spentNow(m, plan);
   const inc = num(m.year?.income_net);
   const needs = num(m.spend?.needs_12m);
-  const floors = now.map((v) => v * 0.35).concat(Math.max(0, inc * num(plan.min_save) / 100));
+  const floors = now.map((v) => (v * assume(m, plan).floor) / 100).concat(Math.max(0, inc * num(plan.min_save) / 100));
   const B = inc - needs;
   // with the habit lens off, rating everything the same gives back what is spent now
   const scale = now.map((v) => Math.max(v * 0.65, 500)).concat(Math.max(B - sum(now) - floors[n], inc * 0.05, 1));
@@ -133,7 +145,7 @@ export function simulate(m: MoneyFile, plan: PlanState): SimRow[] {
 export function allocationFlags(m: MoneyFile, plan: PlanState): AllocFlag[] {
   const classes = m.allocation?.classes ?? [];
   const tot = sum(classes.map((c) => num(c.value)));
-  const pts = num(m.allocation?.drift_flag_pts) || 5;
+  const { drift: pts, cash: cashPct } = assume(m, plan);
   const out: AllocFlag[] = [];
   if (tot > 0) for (const c of classes) {
     const t = plan.mix_targets?.[c.name];
@@ -141,9 +153,8 @@ export function allocationFlags(m: MoneyFile, plan: PlanState): AllocFlag[] {
     const d = (num(c.value) / tot) * 100 - num(t);
     if (Math.abs(d) >= pts) out.push({ id: `mix:${c.name}`, text: `${c.name}: ${Math.abs(d).toFixed(0)} points ${d > 0 ? "over" : "under"} target (${d > 0 ? "-" : "+"}${fmtK((Math.abs(d) / 100) * tot)})` });
   }
-  const cashPct = num(m.allocation?.cash_flag_pct);
   for (const a of m.allocation?.accounts ?? []) {
-    if (num(a.cash_pct) > cashPct) out.push({ id: `cash:${a.id}`, text: `${a.label}: ${Math.round(num(a.cash_pct))}% is sitting in cash (${fmtK((num(a.cash_pct) / 100) * num(a.value))})` });
+    if (num(a.cash_pct) >= cashPct) out.push({ id: `cash:${a.id}`, text: `${a.label}: ${Math.round(num(a.cash_pct))}% is sitting in cash (${fmtK((num(a.cash_pct) / 100) * num(a.value))})` });
   }
   return out;
 }

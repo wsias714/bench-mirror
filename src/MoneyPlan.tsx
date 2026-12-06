@@ -4,7 +4,7 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import {
-  allocationFlags, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, monthLabel, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, monthLabel, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 
@@ -194,14 +194,14 @@ function Mix({ m, plan, setPlan }: P) {
     <h2>Mix against target</h2>
     <div className="card">{cls.map((c) => {
       const a = tot > 0 ? (c.value / tot) * 100 : 0, t = plan.mix_targets[c.name];
-      const off = t != null && Math.abs(a - t) >= (m.allocation.drift_flag_pts || 5);
+      const off = t != null && Math.abs(a - t) >= assume(m, plan).drift;
       return <div className="mo-step" key={c.name}>
         <div className="mo-split"><span>{c.name}</span><span>{a.toFixed(0)}% · {fmtK(c.value)}</span></div>
         <Bar value={a} max={100} tone={off ? "warn" : ""} ticks={t != null ? [t] : []} label={`${c.name}: ${a.toFixed(0)}%${t != null ? `, target ${t}%` : ""}`} />
         <label className="mp-tgt">Target %<input className="ans" type="number" inputMode="numeric" aria-label={`${c.name} target percent`} value={t ?? ""} placeholder="none" onChange={(e) => setT(c.name, e.target.value)} /></label>
       </div>;
     })}</div>
-    <p className="note">Flags: {m.allocation.drift_flag_pts || 5} points off target, or more than {m.allocation.cash_flag_pct}% of an account in cash. The mark is the target.</p>
+    <p className="note">Flags: {assume(m, plan).drift} points off target, or {assume(m, plan).cash}% or more of an account in cash (change them in the Money app’s Settings). The mark is the target.</p>
   </>;
 }
 

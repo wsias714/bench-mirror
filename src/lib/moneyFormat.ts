@@ -1,6 +1,6 @@
 // Small display helpers for the Money Overview and Spending screens. Pure, no DOM.
 import type { FlowBreakdown, Layer, MoneyFile } from "./moneyTypes.ts";
-import { yearSummary } from "./moneyEngine.ts";
+import { assume, yearSummary } from "./moneyEngine.ts";
 
 /** $12.3k style: under $1k whole dollars, under $100k one decimal, then whole k, then M. */
 export function fmtK(n: number | null | undefined): string {
@@ -47,16 +47,17 @@ export const taxRoomUnused = (m: MoneyFile) => m.tax.room.reduce((s, r) => s + M
 
 /** Asset classes off their target mix by the drift threshold, plus accounts holding too much cash. */
 export function investmentsToCheck(m: MoneyFile): { count: number; items: string[] } {
-  const { classes, accounts, drift_flag_pts, cash_flag_pct } = m.allocation;
+  const { classes, accounts } = m.allocation;
+  const { drift, cash } = assume(m);
   const total = classes.reduce((s, c) => s + c.value, 0);
   const items: string[] = [];
   if (total > 0) for (const c of classes) {
     const target = m.plan.mix_targets[c.name];
     if (target == null) continue;
     const pct = (c.value / total) * 100;
-    if (Math.abs(pct - target) >= (drift_flag_pts ?? 5)) items.push(`${c.name} ${Math.round(pct)}% vs ${target}% target`);
+    if (Math.abs(pct - target) >= drift) items.push(`${c.name} ${Math.round(pct)}% vs ${target}% target`);
   }
-  for (const a of accounts) if (a.cash_pct >= cash_flag_pct) items.push(`${a.label} ${Math.round(a.cash_pct)}% cash`);
+  for (const a of accounts) if (a.cash_pct >= cash) items.push(`${a.label} ${Math.round(a.cash_pct)}% cash`);
   return { count: items.length, items };
 }
 
@@ -86,11 +87,11 @@ export const centsSaved = (f: FlowBreakdown) => (f.gross > 0 ? Math.round((((f.p
 
 export const LAYER_LABEL: Record<Layer, string> = { need: "Need", up: "Upgrade", rich: "Enriching", fun: "Fun" };
 
-/** 30 days against usual: "above" at 20% over, "below" at 20% under. */
-export function vsUsual(n30: number, usual30: number): { state: "above" | "below" | "usual"; pct: number } {
+/** 30 days against usual: "above" at `band` percent over (default 20), "below" at `band` percent under. */
+export function vsUsual(n30: number, usual30: number, band = 20): { state: "above" | "below" | "usual"; pct: number } {
   if (usual30 <= 0) return { state: n30 > 0 ? "above" : "usual", pct: 0 };
-  const r = n30 / usual30;
-  return r >= 1.2 ? { state: "above", pct: Math.round((r - 1) * 100) } : r <= 0.8 ? { state: "below", pct: Math.round((1 - r) * 100) } : { state: "usual", pct: 0 };
+  const r = n30 / usual30, b = band / 100;
+  return r >= 1 + b ? { state: "above", pct: Math.round((r - 1) * 100) } : r <= 1 - b ? { state: "below", pct: Math.round((1 - r) * 100) } : { state: "usual", pct: 0 };
 }
 
 /** Short "Dec 9" from YYYY-MM-DD. */

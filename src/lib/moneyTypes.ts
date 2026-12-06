@@ -56,6 +56,9 @@ export interface MoneyFile {
   balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
   businesses: Business[];    // NCPT and AWT totals only
   plan: PlanState;           // saved plan; the editable part
+  // The rest of the month in progress. The forecast treats it as actuals so far, so what is still due (the 12/31
+  // bonus, the rest of the month's pay and spending) is in no forecast month. Absent in an older file.
+  current?: { month: string; income_net: number; spend: number };
 }
 
 // m = index into forecast.months (0-23) when the item was set; ym = its calendar month. `m` shifts as the forecast rolls

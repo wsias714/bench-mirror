@@ -1,6 +1,6 @@
 // Small display helpers for the Money Overview and Spending screens. Pure, no DOM.
 import type { FlowBreakdown, Layer, MoneyFile } from "./moneyTypes.ts";
-import { assume, yearSummary } from "./moneyEngine.ts";
+import { assume, planYearBase, yearSummary } from "./moneyEngine.ts";
 
 /** $12.3k style: under $1k whole dollars, under $100k one decimal, then whole k, then M. */
 export function fmtK(n: number | null | undefined): string {
@@ -32,7 +32,7 @@ export function headerLine(dataThrough: string, builtAt: string): string {
 /** Saved vs spent split of the plan year's after-tax pay, as whole percents [saved, spent]. Worked out from the two
     amounts: the file's own rate_base is a percent while the engine's is a fraction, and 1.1 (percent) read as a fraction is 110%. */
 export function savedSpent(m: MoneyFile): [number, number] {
-  const { income_net: inc, usual_spend: usual } = m.year;
+  const { income: inc, usual } = planYearBase(m);
   const s = inc > 0 ? Math.max(0, Math.min(100, Math.round(((inc - usual) / inc) * 100))) : 0;
   return [s, 100 - s];
 }

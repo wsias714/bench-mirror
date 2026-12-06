@@ -4,7 +4,7 @@ import { useState } from "react";
 import "./MoneyPlan.css";
 import type { MoneyFile, PlanState } from "./lib/moneyTypes.ts";
 import {
-  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, itemIndex, itemMonth, monthLabel, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
+  allocationFlags, assume, balanceSolve, budgetsInForce, deferral, fmtK, fmtPct, isThisMonth, itemIndex, itemMonth, monthLabel, restOfMonth, scoredLines, simulate, spentNow, taxRoom, yearSummary, DEFAULT_RATING,
 } from "./lib/moneyEngine.ts";
 import { Bar } from "./MoneyOverview.tsx";
 
@@ -24,13 +24,14 @@ function Seg<T extends string | number>({ value, opts, set, label }: { value: T;
 function Spend({ m, plan, setPlan }: P) {
   const rows = simulate(m, plan), y = yearSummary(m, plan);
   const months = m.forecast.months.slice(0, 12);
-  const [name, setName] = useState(""), [amt, setAmt] = useState(""), [mon, setMon] = useState(0);
+  const [name, setName] = useState(""), [amt, setAmt] = useState(""), [mon, setMon] = useState(0);   // mon -1 is the month in progress
+  const cur = restOfMonth(m);
   const upd = (id: number, f: (x: PlanState["plans"][number]) => PlanState["plans"][number] | null) =>
     setPlan({ ...plan, plans: plan.plans.map((x) => (x.id === id ? f(x) : x)).filter((x): x is PlanState["plans"][number] => x != null) });
   const add = () => {
     const a = numIn(amt);
     if (!name.trim() || a == null || a <= 0) return;
-    setPlan({ ...plan, plans: [...plan.plans, { id: plan.next_id, name: name.trim().slice(0, 60), amt: Math.round(a), m: mon, ym: m.forecast.months[mon]?.month, on: true }], next_id: plan.next_id + 1 });
+    setPlan({ ...plan, plans: [...plan.plans, { id: plan.next_id, name: name.trim().slice(0, 60), amt: Math.round(a), m: Math.max(0, mon), ym: mon < 0 ? cur.month : m.forecast.months[mon]?.month, on: true }], next_id: plan.next_id + 1 });
     setName(""); setAmt("");
   };
   const over = rows.findIndex((r) => r.cash > m.ceiling);
@@ -41,6 +42,7 @@ function Spend({ m, plan, setPlan }: P) {
       <div className={`mp-big${y.left < 0 ? " bad" : ""}`}>{fmtK(y.left)}</div>
       <Bar value={Math.max(0, y.planned)} max={Math.max(y.budget, y.planned, 1)} tone={y.left < 0 ? "bad" : ""} label={`Planned ${fmtK(y.planned)} of ${fmtK(y.budget)}`} />
       <div className="mo-split"><small>planned {fmtK(y.planned)}</small><small>budget {fmtK(y.budget)}</small></div>
+      {(cur.income > 0 || cur.spend > 0) && <div className="meta">Counts what is still due in {monthLabel(cur.month)}: about {fmtK(cur.income)} of pay in (the bonus lands at month end) and {fmtK(cur.spend)} out, in the year and in cash.</div>}
     </div>
     <div className="card">
       <div className="mp-line"><span>Savings rate target</span><span className="mp-ctl">
@@ -55,17 +57,18 @@ function Spend({ m, plan, setPlan }: P) {
     <div className="card">
       {plan.plans.length === 0 && <div className="meta">No plans yet.</div>}
       {plan.plans.map((x) => {
-        const at = itemIndex(m, x);   // -1: its month is before the forecast starts, so there is nothing left to cover
-        const ok = at < 0 || rows.slice(at).every((r) => r.cash >= m.floor);
-        const go = (i: number) => upd(x.id, (p) => ({ ...p!, m: i, ym: m.forecast.months[i]?.month ?? p!.ym }));
+        const at = itemIndex(m, x);   // -1: before the forecast starts (the month in progress, or already past), or beyond it
+        const now = isThisMonth(m, x);
+        const ok = at < 0 ? (!now || rows.every((r) => r.cash >= m.floor)) : rows.slice(at).every((r) => r.cash >= m.floor);
+        const go = (i: number) => upd(x.id, (p) => ({ ...p!, m: Math.max(0, i), ym: i < 0 ? cur.month : m.forecast.months[i]?.month ?? p!.ym }));
         return <div className="mp-plan" key={x.id}>
           <button className="mp-chk" role="checkbox" aria-checked={x.on} aria-label={`Include ${x.name}`} onClick={() => upd(x.id, (p) => ({ ...p!, on: !p!.on }))}>{x.on ? "✓" : ""}</button>
           <div className="mp-mid"><b>{x.name} · {fmtK(x.amt)}</b>
-            <div className={`meta${x.on && !ok ? " bad" : ""}`}>{!x.on ? "not counted" : at < 0 ? "outside the forecast months" : ok ? "cash covers it" : "takes cash below your floor"}</div></div>
+            <div className={`meta${x.on && !ok ? " bad" : ""}`}>{!x.on ? "not counted" : at < 0 && !now ? "outside the forecast months" : ok ? "cash covers it" : "takes cash below your floor"}</div></div>
           <div className="mp-ctl">
-            <button aria-label={`Move ${x.name} a month earlier`} disabled={at <= 0} onClick={() => go(at - 1)}>‹</button>
+            <button aria-label={`Move ${x.name} a month earlier`} disabled={at < 0 || (at === 0 && !cur.month)} onClick={() => go(at - 1)}>‹</button>
             <span className="mp-mon">{monthLabel(itemMonth(m, x))}</span>
-            <button aria-label={`Move ${x.name} a month later`} disabled={at < 0 || at >= lastM} onClick={() => go(at + 1)}>›</button>
+            <button aria-label={`Move ${x.name} a month later`} disabled={(at < 0 && !now) || at >= lastM} onClick={() => go(at + 1)}>›</button>
             <button aria-label={`Remove ${x.name}`} onClick={() => upd(x.id, () => null)}>✕</button>
           </div>
         </div>;
@@ -74,6 +77,7 @@ function Spend({ m, plan, setPlan }: P) {
         <input className="ans" type="text" placeholder="What, e.g. kitchen" aria-label="Plan name" value={name} onChange={(e) => setName(e.target.value)} />
         <input className="ans" type="number" inputMode="numeric" placeholder="Amount" aria-label="Plan amount" value={amt} onChange={(e) => setAmt(e.target.value)} />
         <select className="ans" aria-label="Plan month" value={mon} onChange={(e) => setMon(Number(e.target.value))}>
+          {cur.month && <option value={-1}>{monthLabel(cur.month)} (now)</option>}
           {months.map((r, i) => <option key={r.month} value={i}>{monthLabel(r.month)}</option>)}
         </select>
         <button className="primary" onClick={add} aria-label="Add plan">Add</button>

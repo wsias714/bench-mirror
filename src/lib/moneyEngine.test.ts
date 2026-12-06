@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocationFlags, assume, balanceSolve, itemIndex, itemMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
+import { allocationFlags, assume, balanceSolve, isThisMonth, itemIndex, itemMonth, restOfMonth, budgetDelta, deferral, fmtK, monthLabel, simulate, taxRoom, yearSummary } from "./moneyEngine.ts";
 import type { MoneyFile, PlanState, SpendLine } from "./moneyTypes.ts";
 
 // Every figure below is made up.
@@ -164,4 +164,27 @@ test("a plan item whose month is already past is not simulated, and counts in th
   assert.equal(yearSummary(m, plan({ plans: [past] })).planned, 5000);                   // still in the plan year, so it still used the year's budget
   assert.equal(yearSummary(m, plan({ plans: [{ ...past, ym: "2029-11" }] })).planned, 0);   // a different year does not
   assert.equal(yearSummary(m, plan({ plans: [{ ...past, ym: "2030-06" }] })).planned, 5000);
+});
+
+test("what is still due this month counts in the plan year and shifts every cash row", () => {
+  const base = file();
+  const cur = { month: "2029-12", income_net: 100000, spend: 8000 };
+  const m = file({ year: { ...base.year, label: "2029" }, current: cur });
+  const plain = file({ year: { ...base.year, label: "2029" } });
+  assert.deepEqual(restOfMonth(m), { month: "2029-12", income: 100000, spend: 8000 });
+  assert.equal(yearSummary(m, plan()).income, 150000 + 100000);
+  assert.equal(yearSummary(m, plan()).usual, 90000 + 8000);
+  const lift = simulate(m, plan())[0].cash - simulate(plain, plan())[0].cash;
+  assert.equal(lift, 92000);                                                              // pay in less spending, from the first forecast month on
+  assert.equal(simulate(m, plan())[23].cash - simulate(plain, plan())[23].cash, 92000);
+  assert.equal(yearSummary(file({ current: cur }), plan()).income, 150000);               // a month outside the plan year is not added to it
+});
+
+test("a plan dated this month comes out of cash from the first forecast month and counts in its year", () => {
+  const m = file({ year: { label: "2029", income_net: 150000, usual_spend: 90000, saved_base: 60000, rate_base: 0.4 }, current: { month: "2029-12", income_net: 0, spend: 0 } });
+  const item = { id: 1, name: "now", amt: 6000, m: 0, ym: "2029-12", on: true };
+  assert.equal(isThisMonth(m, item), true);
+  assert.equal(itemIndex(m, item), -1);
+  assert.equal(simulate(m, plan({ plans: [item] }))[0].cash, simulate(m, plan())[0].cash - 6000);
+  assert.equal(yearSummary(m, plan({ plans: [item] })).planned, 6000);
 });

@@ -53,7 +53,7 @@ export function assume(m: MoneyFile, plan: PlanState | undefined = m.plan) {
 export function balanceSolve(m: MoneyFile, plan: PlanState): BalanceResult {
   const lines = scoredLines(m), n = lines.length;
   const now = spentNow(m, plan);
-  const inc = num(m.year?.income_net);
+  const inc = planYearBase(m).income;
   const needs = num(m.spend?.needs_12m);
   const floors = now.map((v) => (v * assume(m, plan).floor) / 100).concat(Math.max(0, inc * num(plan.min_save) / 100));
   const B = inc - needs;
@@ -110,19 +110,34 @@ export const itemMonth = (m: MoneyFile, x: PlanItem): string => x.ym ?? m.foreca
 /** Where the item falls in the forecast's 24 months; -1 when its month is before the forecast starts or beyond it. */
 export const itemIndex = (m: MoneyFile, x: PlanItem): number => (m.forecast?.months ?? []).slice(0, 24).findIndex((r) => r.month === itemMonth(m, x));
 
-/** Is a plan item inside the plan year? A past month of the year still counts: the year's budget is the whole year.
-    Falls back to the first 12 forecast months if the label matches none. */
+/** Is a plan item inside the plan year? A past month of the year still counts (the year's budget is the whole year), and so
+    does the month in progress even when the forecast starts after the year ends. Only a label that is not a year at all
+    falls back to the first 12 forecast months. */
 function inPlanYear(m: MoneyFile): (x: PlanItem) => boolean {
   const months = m.forecast?.months ?? [];
   const label = String(m.year?.label ?? "");
-  const hit = months.some((r) => r.month.startsWith(label));
   const first12 = new Set(months.slice(0, 12).map((r) => r.month));
-  return (x) => (hit && label ? itemMonth(m, x).startsWith(label) : x.ym ? first12.has(x.ym) : x.m < 12);
+  return (x) => (/^\d{4}$/.test(label) ? itemMonth(m, x).startsWith(label) : x.ym ? first12.has(x.ym) : x.m < 12);
+}
+
+/** What is still due in the month in progress (after-tax income and spending), and which month that is. */
+export const restOfMonth = (m: MoneyFile) => ({ month: String(m.current?.month ?? ""), income: num(m.current?.income_net), spend: num(m.current?.spend) });
+/** A plan item dated in the month in progress: before the first forecast month, but not yet in the past. */
+export const isThisMonth = (m: MoneyFile, x: PlanItem): boolean => !!m.current?.month && itemMonth(m, x) === m.current.month;
+
+/** After-tax income and usual spending for the plan year, with what is still due this month added when this month is in it
+    (the month in progress is actuals so far in the file, which leaves out the month-end bonus and the rest of the pay). */
+export function planYearBase(m: MoneyFile): { income: number; usual: number } {
+  const cur = restOfMonth(m);
+  const label = String(m.year?.label ?? "");
+  const curInYear = !!label && cur.month.startsWith(label);
+  return { income: num(m.year?.income_net) + (curInYear ? cur.income : 0), usual: num(m.year?.usual_spend) + (curInYear ? cur.spend : 0) };
 }
 
 export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {
-  const income = num(m.year?.income_net);
-  const usual = num(m.year?.usual_spend) + budgetDelta(m, plan);
+  const base = planYearBase(m);
+  const income = base.income;
+  const usual = base.usual + budgetDelta(m, plan);
   const inYear = inPlanYear(m);
   const planned = sum((plan.plans ?? []).filter((x) => x.on && inYear(x)).map((x) => num(x.amt)));
   const budget = income * (1 - num(plan.target) / 100) - usual;
@@ -133,7 +148,9 @@ export function yearSummary(m: MoneyFile, plan: PlanState): YearSummary {
 export function simulate(m: MoneyFile, plan: PlanState): SimRow[] {
   const months = (m.forecast?.months ?? []).slice(0, 24);
   const extra = budgetDelta(m, plan) / 12;
-  let cum = 0;
+  // before the first forecast month: this month's own plans come out, and what is still due this month goes in
+  const cur = restOfMonth(m);
+  let cum = sum((plan.plans ?? []).filter((x) => x.on && isThisMonth(m, x)).map((x) => num(x.amt))) - (cur.income - cur.spend);
   const rows: SimRow[] = months.map((r) => {
     const plans = sum((plan.plans ?? []).filter((x) => x.on && itemMonth(m, x) === r.month).map((x) => num(x.amt)));
     cum += plans + extra;

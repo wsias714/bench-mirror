@@ -40,7 +40,7 @@ export function MoneyOverview({ m, offline = false }: { m: MoneyFile; offline?: 
     </div>
 
     <div className="mo-tiles">
-      <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="saved / spent, regular pay" />
+      <Tile label={`Saved vs spent, ${m.year.label}`} value={`${saved} / ${spent}`} sub="saved / spent, after tax, incl. what is due this month" />
       <Tile label={`Free to plan, ${m.year.label}`} value={fmtK(free)} sub={free < 0 ? "▼ plans are over budget" : `at a ${m.plan.target}% savings rate`} bad={free < 0} />
       <Tile label="Tax room unused" value={fmtK(taxRoomUnused(m))} sub={`${m.tax.room.length} accounts`} />
       <Tile label="Investments to check" value={String(inv.count)} sub="off target or idle cash" bad={inv.count > 0} />

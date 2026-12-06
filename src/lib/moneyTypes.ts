@@ -20,14 +20,14 @@ export interface SpendLine {
 }
 
 export interface TrendRow { name: string; d30: number; m3: number; m12: number; usual30: number; flag: boolean }
-export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number; needs: number; discretionary: number; left: number }
+export interface FlowBreakdown { gross: number; taxes: number; pretax_savings: number | null; needs: number; discretionary: number; left: number }
 export interface Insight { id: string; tone: 'info' | 'watch' | 'good'; text: string }
 export interface Bill { date: string; name: string; amount: number; kind: string }
 export interface Arrival { month: string; kind: 'Bonus' | 'LTIP' | 'Other'; gross: number; net: number }
 export interface TaxRoomRow { id: string; label: string; limit: number; planned: number; note: string }
 export interface AllocClass { name: string; value: number }
 export interface AllocAccount { id: string; label: string; kind: string; value: number; cash_pct: number }
-export interface ForecastMonth { month: string; cash: number; invested: number; net_worth: number; net_flow: number }
+export interface ForecastMonth { month: string; cash: number; invested: number | null; net_worth: number; net_flow: number }
 export interface Business { name: string; net_cash_flow_12m: number; ytd_net: number }
 
 export interface MoneyFile {
@@ -51,7 +51,7 @@ export interface MoneyFile {
   top_line: Record<'3m' | '12m', { with_lumps: FlowBreakdown; without_lumps: FlowBreakdown }>;
   insights: Insight[];
   bills: Bill[];
-  allocation: { classes: AllocClass[]; accounts: AllocAccount[]; cash_flag_pct: number; drift_flag_pts: number };
+  allocation: { classes: AllocClass[]; accounts: AllocAccount[]; cash_flag_pct: number; drift_flag_pts: number | null };
   forecast: { months: ForecastMonth[] };   // 24 rows, base scenario
   balance_sheet: { now: Record<string, number>; dec_this: Record<string, number>; dec_next: Record<string, number> };
   businesses: Business[];    // NCPT and AWT totals only

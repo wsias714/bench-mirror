@@ -52,7 +52,7 @@ export function investmentsToCheck(m: MoneyFile): { count: number; items: string
     const target = m.plan.mix_targets[c.name];
     if (target == null) continue;
     const pct = (c.value / total) * 100;
-    if (Math.abs(pct - target) >= drift_flag_pts) items.push(`${c.name} ${Math.round(pct)}% vs ${target}% target`);
+    if (Math.abs(pct - target) >= (drift_flag_pts ?? 5)) items.push(`${c.name} ${Math.round(pct)}% vs ${target}% target`);
   }
   for (const a of accounts) if (a.cash_pct >= cash_flag_pct) items.push(`${a.label} ${Math.round(a.cash_pct)}% cash`);
   return { count: items.length, items };
@@ -70,13 +70,17 @@ export function waterfallSteps(f: FlowBreakdown): FlowStep[] {
   ];
   let at = f.gross;
   const steps: FlowStep[] = [{ key: "gross", label: "Gross income", value: f.gross, from: 0, kind: "total" }];
-  for (const [key, label, kind] of outs) { at -= f[key]; steps.push({ key, label, value: f[key], from: Math.max(0, at), kind }); }
+  for (const [key, label, kind] of outs) {
+    const v = f[key];
+    if (v == null) continue;   // a figure the dashboard does not have yet (401(k) and HSA from pay): leave the step out, never show 0
+    at -= v; steps.push({ key, label, value: v, from: Math.max(0, at), kind });
+  }
   steps.push({ key: "left", label: "Left to save", value: f.left, from: 0, kind: "kept" });
   return steps;
 }
 
 /** Cents of each gross dollar saved (pre-tax savings plus what is left). */
-export const centsSaved = (f: FlowBreakdown) => (f.gross > 0 ? Math.round(((f.pretax_savings + f.left) / f.gross) * 100) : 0);
+export const centsSaved = (f: FlowBreakdown) => (f.gross > 0 ? Math.round((((f.pretax_savings ?? 0) + f.left) / f.gross) * 100) : 0);
 
 export const LAYER_LABEL: Record<Layer, string> = { need: "Need", up: "Upgrade", rich: "Enriching", fun: "Fun" };
 

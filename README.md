@@ -2,6 +2,8 @@
 
 A read-only phone view of a personal task console: today's and outstanding items, an approval queue, this week's deadlines, one project's status and thread status. A static PWA on GitHub Pages that needs no VPN.
 
+The Money app is maintained separately at [wsias714.github.io/money](https://wsias714.github.io/money/). The legacy `/money/` path redirects there for existing home-screen shortcuts.
+
 **No data lives in this repo or on any public URL.** The app is code only. The data is a single file that a private job writes to a private Dropbox app folder; the app reads it with Dropbox OAuth (PKCE, refresh token, no secret). Without the owner's Dropbox login the page shows nothing.
 
 - Develop: `npm ci`, `npm run dev`. Before every commit: `npm run check` (tests, typecheck, build).

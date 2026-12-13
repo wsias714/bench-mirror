@@ -10,7 +10,6 @@ import { startTab } from "./lib/tabs.ts";
 import { agoLabel, ageMinutes, aheadLine, decisionLine, handledLine, dueLabel, NEED_LABEL, needChip, needsSummary, parseSnapshot, todayMore, pill, splitNeeds, tabBadge, waitingLabel } from "./lib/snapshot.ts";
 import type { Card, Ev, Housekeeping, NeedCard, Needs, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
 import HomeschoolView from "./Homeschool.tsx";
-import MoneyView from "./Money.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
 import CardNotes from "./CardNotes.tsx";
@@ -19,8 +18,8 @@ import type { Sender } from "./Answer.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 
-type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state" | "money";
-const TABS: [Tab, string][] = [["today", "Today"], ["state", "State"], ["money", "Money"], ["deck", "Deck"], ["week", "Week"], ["school", "School"], ["twm", "TWM"], ["threads", "Projects"]];
+type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state";
+const TABS: [Tab, string][] = [["today", "Today"], ["state", "State"], ["deck", "Deck"], ["week", "Week"], ["school", "School"], ["twm", "TWM"], ["threads", "Projects"]];
 
 const readCached = (): Snapshot | null => {
   const t = loadCached();
@@ -174,7 +173,6 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
   if (tab === "deck") return s.deck.length ? <>{s.deck.map((c) => <CardRow key={c.id} c={c} />)}</> : <Empty text="Deck is clear." />;
   if (tab === "week") return s.week.length ? <>{s.week.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />)}</> : <Empty text="No deadlines in the next 7 days." />;
   if (tab === "school") return <HomeschoolView h={s.homeschool} send={sendAnswer} can={isConnected()} />;
-  if (tab === "money") return <MoneyView data={s.money} send={sendAnswer} can={isConnected()} />;
   if (tab === "threads") {
     return (
       <>

@@ -15,7 +15,8 @@ const saveSent = (s: Sent) => { try { localStorage.setItem(SENT_KEY, JSON.string
 /** Answers sent from this phone and not yet seen in a snapshot. */
 export function useSent() {
   const [sent, setSent] = useState<Sent>(loadSent);
-  const mark = (key: string) => setSent((s) => { const n = { ...s, [key]: Date.now() }; saveSent(n); return n; });
+  // Every card holds its own copy, so add to what is stored or one card's save drops another's mark.
+  const mark = (key: string) => setSent((s) => { const n = { ...s, ...loadSent(), [key]: Date.now() }; saveSent(n); return n; });
   return { waiting: (key: string) => isWaiting(sent, key), mark };
 }
 

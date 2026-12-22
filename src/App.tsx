@@ -235,7 +235,7 @@ export default function App() {
       setFromCache(false);
       setError("");
     } catch (e) {
-      setError(isAuthError(e) ? "Dropbox login expired. Open Settings and reconnect." : describeError(e));
+      setError(isAuthError(e) ? "Dropbox login expired. Open Settings and tap Log in to Dropbox again." : describeError(e));
       setFromCache(true);
     } finally {
       setLoading(false);
@@ -325,6 +325,8 @@ function Settings({ fb, onClose, onChange, onForget }: { fb?: Snapshot["your_fee
   const [authUrl, setAuthUrl] = useState("");
   const [msg, setMsg] = useState("");
   const connected = isConnected();
+  // An expired login: run the login again over the stored one. Nothing on this device is cleared.
+  const [again, setAgain] = useState(false);
 
   const go = async () => {
     setAppKey(key);
@@ -353,9 +355,8 @@ function Settings({ fb, onClose, onChange, onForget }: { fb?: Snapshot["your_fee
         <label className="field">Dropbox app key
           <input value={key} onChange={(e) => setKey(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="from the Dropbox app console" />
         </label>
-        {connected ? (
-          <button className="danger" onClick={() => void forget()}>Sign out / forget this device</button>
-        ) : (
+        {connected && <button onClick={() => setAgain(!again)}>{again ? "Cancel" : "Log in to Dropbox again"}</button>}
+        {(!connected || again) && (
           <>
             <button className="primary" disabled={!key.trim()} onClick={() => void go()}>Connect Dropbox</button>
             <p className="note">If Dropbox doesn't return you to the app, use a code instead:</p>
@@ -365,6 +366,7 @@ function Settings({ fb, onClose, onChange, onForget }: { fb?: Snapshot["your_fee
             <button disabled={!code.trim()} onClick={() => void finish()}>Finish with code</button>
           </>
         )}
+        {connected && <button className="danger" onClick={() => void forget()}>Sign out / forget this device</button>}
         {msg && <p className="note">{msg}</p>}
         <p className="note">build {__BUILD__}</p>
         <button onClick={() => void resetApp()}>Reset app (keeps Dropbox login)</button>

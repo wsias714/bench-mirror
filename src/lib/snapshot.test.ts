@@ -99,6 +99,9 @@ test("waiting label counts whole days from since", () => {
   assert.equal(waitingLabel("2026-11-17", now), "since yesterday");
   assert.equal(waitingLabel("", now), "");
 });
+test("a card that arrived today is still new today in the evening", () => {
+  assert.equal(waitingLabel("2026-11-18", Date.parse("2026-11-18T18:49:00")), "new today");
+});
 
 import { tabBadge } from "./snapshot.ts";
 test("tab badges come from the one Needs list, threads fall back to the thread count", () => {

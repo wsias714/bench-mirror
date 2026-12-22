@@ -194,7 +194,7 @@ export function needChip(c: Pick<NeedCard, "kind" | "label">): string {
 /** The card's age from its since date (Bench E1: every card shows its age): "new today", "since yesterday",
     "waiting 10d"; "" for an unreadable date. */
 export function waitingLabel(since: string, now = Date.now()): string {
-  const t = Date.parse(since);
+  const t = Date.parse(`${since.slice(0, 10)}T00:00`); // his midnight: a bare date parses as UTC, a day off from 4 pm
   if (!since || Number.isNaN(t)) return "";
   const d = Math.floor((now - t) / 86400000);
   return d > 1 ? `waiting ${d}d` : d === 1 ? "since yesterday" : "new today";

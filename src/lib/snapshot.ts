@@ -141,7 +141,7 @@ export interface NeedCard {
   /** A project page's steps for Wade, one line each (Bench 2026-11-19 evening: the card names every step). */
   steps?: string[];
   /** The card's tag in Wade's words ("Task", "Thread", "Task + Thread" for one matter merged from several sources) and
-      whose matter it is ("AWT · 33 Fallingstar", "Personal · home"); both from Bench's fixed word lists (Bench 11-20). */
+      whose matter it is ("AWT · rental", "Personal · home"); both from Bench's fixed word lists (Bench 11-20). */
   label?: string; whose?: string;
   /** The broad open project this card is a step of ("Garage remodel"); a title from Bench's fixed list (Bench 11-30). */
   open_project?: string;

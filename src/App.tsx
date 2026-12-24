@@ -161,7 +161,6 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
       <>
         {s.needs?.available ? <NeedsBlock n={s.needs} now={now} go={go} /> : null}
         <div className="stats"><b>{c.overdue}</b> overdue · <b>{c.upcoming}</b> upcoming · {c.active} active</div>
-        {s.today.access?.map((t) => <div key={t} className="stats">⚠ {t}</div>)}
         <h2>Top of the list</h2>
         {s.today.top.length ? s.today.top.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text="Nothing ranked today." />}
         <h2>Remaining (oldest first)</h2>

@@ -185,7 +185,7 @@ export const NEED_LABEL: Record<string, string> = {
   housekeeping_ok: "Housekeeping OK", approved_stuck: "Approved, not applied", feedback_go: "Feedback: your call",
   feedback_ship: "Feedback: ship?", burn_plan: "Burn plan", deck: "Deck card", feedback_route: "Feedback route",
   held_approval: "Permission held", mail: "Email", job_failed: "Job not working", luna_finding: "Code review finding",
-  bench_item: "Task", repeat_ask: "Asked again", registry_held: "Held change", your_words: "Your note",
+  bench_item: "Task", repeat_ask: "Asked again", registry_held: "Held change", your_words: "Your note", rent_missed: "Rent",
 };
 /** The chip on a card: Bench's own tag, else the kind's word, never a raw kind name (Wade 11-20 saw "bench_item"). */
 export function needChip(c: Pick<NeedCard, "kind" | "label">): string {
@@ -231,7 +231,7 @@ export function todayMore(t: { more?: number; hidden?: number }): string {
 
 export interface Snapshot {
   schema: number; generated_at: string; stale_after_min: number; read_only: boolean;
-  today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number; access?: string[] };
+  today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number };
   deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; state?: StateView;
   threads: { as_of: string; error: string; needs_you: number; items: Thread[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;

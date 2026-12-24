@@ -135,13 +135,14 @@ export default function HomeschoolView({ h, send, can }: { h?: Homeschool; send:
   return (
     <>
       <div className="card">
-        <div className="t">{lp?.label ?? "No learning period today"}</div>
+        <div className="t">{lp?.label ?? "Between learning periods"}</div>
+        {!lp && <div className="meta">Progress, samples and entries come back when the next one starts.</div>}
         {lp && <>
           <div className="meta">{md(lp.start)} – {md(lp.end)} · day {lp.elapsed_days} of {lp.total_days}</div>
           <div className="hs-track"><i className="hs-done" style={{ width: `${dayPct}%` }} /></div>
         </>}
         <div className="grid3">
-          <div><b>{ws ? `${ws.have} / ${ws.required}` : "?"}</b><span>work samples</span></div>
+          {lp && <div><b>{ws ? `${ws.have} / ${ws.required}` : "?"}</b><span>work samples</span></div>}
           <div><b>{w?.pending ?? 0}</b><span>to confirm</span></div>
           <div><b>{w?.pct ?? 0}%</b><span>this week</span></div>
         </div>
@@ -149,16 +150,17 @@ export default function HomeschoolView({ h, send, can }: { h?: Homeschool; send:
           {h.sync && h.sync.added > 0 ? ` · ${h.sync.added} new` : ""}{h.sync?.skipped ? ` · skipped: ${h.sync.skipped}` : ""}</div>
       </div>
 
-      <h2>Learning period progress</h2>
+      {/* No learning period today (a school break): nothing is due, so no "0 of 2 required" and no empty progress. */}
+      {lp && <><h2>Learning period progress</h2>
       <div className="card">
         {h.lp_subjects?.length ? h.lp_subjects.map((r) => <Subject key={r.subject} r={r} />) : <div className="meta">No minutes logged yet.</div>}
         <div className="tl-key"><span className="hs-key done" />logged <span className="hs-key plan" />scheduled <span className="hs-key tick" />steady pace by today</div>
-      </div>
+      </div></>}
 
       <h2>Work samples &amp; Drive</h2>
       <div className="card">
-        {ws && <div className="t">{ws.have} of {ws.required} required samples attached</div>}
-        {ws?.by_subject.length ? <div className="meta">{ws.by_subject.map((x) => `${short(x.subject)} ${x.n}`).join(" · ")}</div> : null}
+        {lp && ws && <div className="t">{ws.have} of {ws.required} required samples attached</div>}
+        {lp && ws?.by_subject.length ? <div className="meta">{ws.by_subject.map((x) => `${short(x.subject)} ${x.n}`).join(" · ")}</div> : null}
         {d ? <>
           <div className="grid3">
             <div><b>{d.files}</b><span>files in Drive</span></div>
@@ -179,7 +181,7 @@ export default function HomeschoolView({ h, send, can }: { h?: Homeschool; send:
 
       {h.lp_report && h.lp_report.students.length > 0 && <LpReportView r={h.lp_report} />}
 
-      {h.records && <>
+      {h.records && (lp || h.records.total > 0) && <>
         <h2>All entries this period · {h.records.total}</h2>
         <div className="hs-filters" role="group" aria-label="Filter entries">
           {FILTERS.map(([k, label]) => <button key={k} className={filter === k ? "on" : ""} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}

@@ -137,8 +137,8 @@ export interface NeedCard {
   /** Chosen days ago but still listed (stuck), or a last try that did not go through. */
   decided?: { at: string; label: string }; last_try?: { at: string; label: string; message: string };
   /** Private placeholder (Bench 2026-11-19): its text stays at the desk. held_back names the buttons not offered here,
-      lock says why. A held command shows its command and folder (redacted and pii-guarded by Bench). */
-  private?: boolean; held_back?: string[]; lock?: string; command?: string; cwd?: string;
+      lock says why. */
+  private?: boolean; held_back?: string[]; lock?: string;
   /** A project page's steps for Wade, one line each (Bench 2026-11-19 evening: the card names every step). */
   steps?: string[];
   /** The card's tag in Wade's words ("Task", "Thread", "Task + Thread" for one matter merged from several sources) and
@@ -183,7 +183,7 @@ export const NEED_LABEL: Record<string, string> = {
   thread_waiting: "Thread", project_ask: "Project step", close_pending: "Done, not closed", twm_decision: "TWM decision", twm_desk: "TWM desk", twm_interview: "TWM interview", twm_summary: "TWM",
   housekeeping_ok: "Housekeeping OK", approved_stuck: "Approved, not applied", feedback_go: "Feedback: your call",
   feedback_ship: "Feedback: ship?", deck: "Deck card", feedback_route: "Feedback route",
-  held_approval: "Permission held", mail: "Email", job_failed: "Job not working", luna_finding: "Code review finding",
+  mail: "Email", job_failed: "Job not working", luna_finding: "Code review finding",
   bench_item: "Task", registry_held: "Held change", your_words: "Your note", rent_missed: "Rent",
 };
 /** The chip on a card: Bench's own tag, else the kind's word, never a raw kind name (Wade 11-20 saw "bench_item"). */

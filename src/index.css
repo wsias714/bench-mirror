@@ -135,7 +135,7 @@ button.wide { width: 100%; margin-top: 8px; text-align: center; }
 .need-details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; color: var(--accent); font-size: 15px; }
 .need-details > summary::-webkit-details-marker { display: none; }
 .need-details > summary::after { content: "▾"; margin-left: 6px; } .need-details[open] > summary::after { content: "▴"; }
-.need-fact { font-size: 14px; margin: 0 0 10px; } .need-fact b, .cmd-box > b { display: block; font-size: 12px; color: var(--muted); }
+.need-fact { font-size: 14px; margin: 0 0 10px; } .need-fact b { display: block; font-size: 12px; color: var(--muted); }
 .need-doc { white-space: pre-wrap; } .need-status { color: var(--muted); margin-top: 2px; }
 .card.need .row button, .card.need .row a.btn { flex: 1 1 auto; justify-content: center; text-align: center; font-size: 15px; }
 .need-hidden { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 6px; font-size: 14px; }
@@ -147,7 +147,5 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .need-upkeep > summary { cursor: pointer; padding: 4px 0; }
 .meta.warn { color: var(--warn); }
 
-/* Needs: a held command (Bench 2026-11-19) and a private placeholder card */
-.cmd-box { margin-top: 6px; }
-.cmd { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; padding: 6px 8px; border-radius: 6px; background: var(--line); }
+/* Needs: a private placeholder card */
 .card.need.private > .t { font-style: italic; opacity: .8; }

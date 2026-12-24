@@ -31,7 +31,7 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
   const top = acts.length < 2 ? links.slice(0, 1) : [];    // the thing to open sits beside the button when there is room
   const rest = links.filter((l) => !top.includes(l));
   const done = waiting(actKey) || waiting(muteKey);
-  const more = !!(f.facts.length || c.doc || rest.length || f.text || c.withheld || c.mute || c.command);
+  const more = !!(f.facts.length || c.doc || rest.length || f.text || c.withheld || c.mute);
   return (
     <div className={`card need${c.private ? " private" : ""}`}>
       <div className="need-area"><b>{f.area}</b><span>{f.status}</span></div>
@@ -73,7 +73,6 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
           <summary>Details</summary>
           {f.facts.map(([k, v], i) => <div className="need-fact" key={i}><b>{k}</b>{v}</div>)}
           {f.text ? <div className="need-fact">{f.text}</div> : null}
-          {c.command ? <div className="cmd-box"><b>Command</b><code className="cmd">{c.command}</code>{c.cwd ? <div className="meta">in <code>{c.cwd}</code></div> : null}</div> : null}
           {c.doc ? <div className="need-fact"><b>{c.doc.title}</b><div className="need-doc">{c.doc.text}</div></div> : null}
           {c.withheld ? <div className="meta">Part of this is on the desktop only.</div> : null}
           {rest.length ? <div className="row">{rest.map((l) => <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}</div> : null}

@@ -7,13 +7,13 @@ import {
 } from "./lib/dropbox.ts";
 import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
-import { agoLabel, ageMinutes, aheadLine, decisionLine, handledLine, dueLabel, NEED_LABEL, needChip, needsSummary, parseSnapshot, todayMore, pill, splitNeeds, tabBadge, waitingLabel } from "./lib/snapshot.ts";
-import type { Card, Ev, Housekeeping, NeedCard, Needs, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
+import { agoLabel, ageMinutes, aheadLine, decisionLine, handledLine, dueLabel, needsSummary, parseSnapshot, todayMore, pill, splitNeeds, tabBadge } from "./lib/snapshot.ts";
+import type { Card, Ev, Housekeeping, Needs, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
 import HomeschoolView from "./Homeschool.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
 import CardNotes from "./CardNotes.tsx";
-import NeedActions from "./NeedActions.tsx";
+import NeedCardRow, { HiddenKinds } from "./NeedCard.tsx";
 import type { Sender } from "./Answer.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
@@ -67,7 +67,7 @@ const PassCard = ({ r }: { r: PassRow }) => (
     </div>
   </div>
 );
-/** The briefing's "Needs your OK" items, same numbers as the email. Read-only: sign off by telling the Chief of Staff. */
+/** The briefing's "Needs your OK" items, same numbers as the email. Read-only here: the Today tab has their buttons. */
 const HkCard = ({ h }: { h: Housekeeping }) => (
   <>
     <h3>AI housekeeping: needs your OK (as of {shortDate(h.day)})</h3>
@@ -79,54 +79,30 @@ const HkCard = ({ h }: { h: Housekeeping }) => (
     ))}
     <div className="stats">
       {h.more ? `${h.more} more waiting · ` : ""}{h.stale ? `${h.stale} outdated dropped · ` : ""}{h.fixed ? `${h.fixed} fixed overnight · ` : ""}
-      tell the Chief of Staff "approve 1, 2; reject 3"
+      decide them on the Today tab, under System upkeep
     </div>
   </>
 );
 const Empty = ({ text }: { text: string }) => <div className="empty">{text}</div>;
-/** The morning's one list (same cards, same order as the email): what it is, why it waits, the one reply. Read-only. */
-const NeedCardRow = ({ c, now, reply, go }: { c: NeedCard; now: number; reply: boolean; go?: (t: Tab) => void }) => (
-      <div className={`card need${c.private ? " private" : ""}`}>
-        <div className="t">{c.title}</div>
-        <div className="meta"><span className="chip">{needChip(c)}</span>{[c.whose, c.due ? `due ${c.due}` : "", waitingLabel(c.since, now)].filter(Boolean).join(" · ")}</div>
-        {c.steps?.length ? <ol className="need-steps meta">{c.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : null}
-        {c.more ? (
-          <details className="need-more">
-            <summary className="meta"><span className="need-short">{c.steps?.length ? "" : c.context || ""}</span></summary>
-            <div className="meta">{c.more}</div>
-          </details>
-        ) : c.context && !c.steps?.length ? <div className="meta">{c.context}</div> : null}
-        {c.command ? (
-          <div className="cmd-box"><div className="eyebrow">Command</div><code className="cmd">{c.command}</code>{c.cwd ? <div className="meta">in <code>{c.cwd}</code></div> : null}</div>
-        ) : null}
-        {reply && c.reply && !(c.actions ?? []).length && !c.held_back?.length ? <div className="meta"><b>→</b> {c.reply}</div> : null}
-        {/* TWM is ONE card here (Bench 2026-11-21): a count, with the detail and the answers on the TWM tab. */}
-        {c.kind === "twm_summary" && go ? <div className="row"><button className="primary" onClick={() => go("twm")}>Open TWM</button></div> : null}
-        {c.link?.startsWith("https://claude.ai/code/") ? <div className="row"><a className="primary" href={c.link} target="_blank" rel="noopener noreferrer">Open the interview session</a></div> : null}
-        <NeedActions c={c} send={sendAnswer} can={isConnected()} />
-        {/* notes on this card from the desk (read only here); the morning pass reads them too. Not on a private card. */}
-        {c.private ? null : <CardNotes e={c} send={sendAnswer} can={isConnected()} />}
-      </div>
-);
-/** His items on top; the system's own upkeep under one collapsed row, each kind's reply once (REVIEW-nav 2). */
+/** His items on top; the system's own upkeep under one collapsed row (REVIEW-nav 2). */
 const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => void }) => {
-  const { life, projects, upkeep, groups } = splitNeeds(n);
+  const { life, projects, upkeep } = splitNeeds(n);
+  const row = (c: NonNullable<Needs["items"]>[number]) => <NeedCardRow key={c.id} c={c} now={now} send={sendAnswer} can={isConnected()} go={go} />;
   return (
     <>
       <h2>Needs you</h2>
       <div className="stats">{needsSummary(n)}</div>
-      {life.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply go={go} />)}
+      {life.map(row)}
       {projects.map((p) => (
         <details key={p.title} className="need-upkeep" open>
           <summary className="meta"><b>{p.title}</b> · open project · {p.steps.length} step{p.steps.length === 1 ? "" : "s"}</summary>
-          {p.steps.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply go={go} />)}
+          {p.steps.map(row)}
         </details>
       ))}
       {upkeep.length ? (
         <details className="need-upkeep">
           <summary className="meta"><b>System upkeep ({upkeep.length})</b> · the machine's own housekeeping</summary>
-          {groups.map((g) => <div key={g.kind} className="meta"><span className="chip">{NEED_LABEL[g.kind] ?? "Item"}{g.count > 1 ? ` ×${g.count}` : ""}</span><b>→</b> {g.reply}</div>)}
-          {upkeep.map((c) => <NeedCardRow key={c.id} c={c} now={now} reply={!groups.length} />)}
+          {upkeep.map(row)}
         </details>
       ) : null}
       {!(n.items ?? []).length && !n.private && !n.more && !n.desk_only ? <Empty text="Nothing waits on you." /> : null}
@@ -148,6 +124,7 @@ const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => vo
           {n.handled.map((h, i) => <div key={i} className="meta">{h.at.slice(5, 10)} · {handledLine(h)}</div>)}
         </details>
       ) : null}
+      {n.muted?.length ? <HiddenKinds list={n.muted} send={sendAnswer} can={isConnected()} /> : null}
       {n.levels_digest ? <div className="meta">{n.levels_digest}</div> : null}
     </>
   );
@@ -190,7 +167,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
     );
   }
   return <TwmView t={s.twm} send={sendAnswer} can={isConnected()}
-    needs={(s.needs?.twm_items ?? []).map((c) => <NeedCardRow key={c.id} c={c} now={now} reply />)} />;
+    needs={(s.needs?.twm_items ?? []).map((c) => <NeedCardRow key={c.id} c={c} now={now} send={sendAnswer} can={isConnected()} go={go} />)} />;
 }
 
 const needsOf = (s: Snapshot | null): number | null => (s?.needs?.available ? s.needs.count ?? 0 : null);

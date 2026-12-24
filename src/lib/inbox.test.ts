@@ -65,3 +65,8 @@ test("mapping a worksheet carries exactly the two opaque ids", () => {
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "hs_attach", file: "a1b2c3d4e5", entry: "0123456789" });
   assert.equal(sentKey("h", "a1b2c3d4e5"), "h:a1b2c3d4e5");
 });
+
+test("hiding a kind and showing it again are need_act choices", () => {
+  assert.equal((needAct("abcdef0123", "mute", "", "", now, ID) as { action: string }).action, "mute");
+  assert.equal((needAct("abcdef0123", "unmute", "", "", now, ID) as { action: string }).action, "unmute");
+});

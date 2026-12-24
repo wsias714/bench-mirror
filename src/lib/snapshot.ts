@@ -125,11 +125,12 @@ export interface StateView {
 }
 /** What waits on Wade (Bench src/needs.py): the same list the 06:00 email and `cos needs` show. Read-only. */
 export interface NeedCard {
-  id: string; kind: string; title: string; context: string; reply: string; since: string; due: string; more?: string; tab?: string; group?: string;
-  /** Only the client interview card's own live session (https://claude.ai/code/...). Bench 2026-11-26. */
-  link?: string;
-  notes?: number; noted?: string; note_list?: { at: string; by: string; text: string }[];
-  /** The checklist's buttons (Bench src/needs_act.py): fixed label and what it does. */
+  id: string; kind: string; title: string; context: string; since: string; due: string; more?: string; tab?: string; group?: string;
+  /** The card's shape (Bench 2026-12-24): area and status, what it does or asks, what follows; then what Details opens. */
+  area?: string; status?: string; does?: string; then?: string; facts?: [string, string][]; doc?: { title: string; text: string };
+  links?: { label: string; url: string }[]; withheld?: boolean; /** The kind "Don't show these" switches off. */ mute?: string;
+  notes?: number; noted?: string; note_list?: { at: string; by: string; text: string; status?: string }[];
+  /** The checklist's buttons (Bench src/needs_act.py). */
   actions?: NeedAction[];
   /** The card's version (a short hash); sent back with a choice so a changed card is not acted on blindly. */
   fp?: string;
@@ -148,28 +149,26 @@ export interface NeedCard {
 }
 /** "answer" (a TWM interview card, Bench 2026-11-20) sends the typed text as the answer, so it needs the box filled. */
 export type NeedDo = "approve" | "deny" | "answer";
-export interface NeedAction { do: NeedDo; label: string; effect: string }
+export interface NeedAction { do: NeedDo; label: string }
 /** One of Wade's recent choices, from either screen, and whether it applied. */
 export interface Decision { title: string; label: string; by: string; at: string; ok: boolean; message: string }
 /** What the nightly loop did with his notes (Bench loop wave L3): Closed, Moved, Recorded, Passed on, Asked you. Read-only. */
 /** What is about to slip (Bench loop wave L4): a fixed phrase, the item's title and its due date. Read-only. */
 export interface Ahead { why: string; title: string; when: string }
 export interface Handled { what: string; title: string; at: string; undone: boolean; id: string }
-export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; upkeep?: UpkeepGroup[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; /** What stayed below Wade: one line of counts (Bench decision levels, 11-24 and 11-29). */ levels_digest?: string;
+export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; /** Kinds he switched off with "Don't show these". */ muted?: { id: string; label: string; count: number }[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; /** What stayed below Wade: one line of counts (Bench decision levels, 11-24 and 11-29). */ levels_digest?: string;
   /** Cards that stay on the desktop only (NCPT patient data; Bench 2026-11-19 evening): a count, never a card. */
   desk_only?: number }
-/** System upkeep (Bench REVIEW-nav proposal 2): per kind a count and the one shared reply. */
-export interface UpkeepGroup { kind: string; count: number; reply: string }
-/** His items first; the system's own upkeep collapsed below, each kind's reply said once. Finished threads are not
+/** His items first; the system's own upkeep collapsed below. Finished threads are not
     cards (Bench levels wave 2, 2026-11-29): the digest line under the list counts them. */
-export function splitNeeds(n: Needs): { life: NeedCard[]; projects: { title: string; steps: NeedCard[] }[]; upkeep: NeedCard[]; groups: UpkeepGroup[] } {
+export function splitNeeds(n: Needs): { life: NeedCard[]; projects: { title: string; steps: NeedCard[] }[]; upkeep: NeedCard[] } {
   const items = n.items ?? [];
   const mine = items.filter((c) => c.group !== "upkeep");
   const titles = [...new Set(mine.map((c) => c.open_project).filter((t): t is string => !!t))];
   return {
     life: mine.filter((c) => !c.open_project),
     projects: titles.map((title) => ({ title, steps: mine.filter((c) => c.open_project === title) })),
-    upkeep: items.filter((c) => c.group === "upkeep"), groups: n.upkeep ?? [],
+    upkeep: items.filter((c) => c.group === "upkeep"),
   };
 }
 /** Tab-bar badge from the one Needs list (Bench REVIEW-nav proposal 1): Today counts every card, other tabs the cards
@@ -183,13 +182,26 @@ export function tabBadge(s: Pick<Snapshot, "threads" | "needs"> | null, tab: str
 export const NEED_LABEL: Record<string, string> = {
   thread_waiting: "Thread", project_ask: "Project step", close_pending: "Done, not closed", twm_decision: "TWM decision", twm_desk: "TWM desk", twm_interview: "TWM interview", twm_summary: "TWM",
   housekeeping_ok: "Housekeeping OK", approved_stuck: "Approved, not applied", feedback_go: "Feedback: your call",
-  feedback_ship: "Feedback: ship?", burn_plan: "Burn plan", deck: "Deck card", feedback_route: "Feedback route",
+  feedback_ship: "Feedback: ship?", deck: "Deck card", feedback_route: "Feedback route",
   held_approval: "Permission held", mail: "Email", job_failed: "Job not working", luna_finding: "Code review finding",
-  bench_item: "Task", repeat_ask: "Asked again", registry_held: "Held change", your_words: "Your note", rent_missed: "Rent",
+  bench_item: "Task", registry_held: "Held change", your_words: "Your note", rent_missed: "Rent",
 };
 /** The chip on a card: Bench's own tag, else the kind's word, never a raw kind name (Wade 11-20 saw "bench_item"). */
 export function needChip(c: Pick<NeedCard, "kind" | "label">): string {
   return c.label || NEED_LABEL[c.kind] || "Item";
+}
+/** What the card shows. A snapshot from before 2026-12-24 has no shape: its tag, dates, context and long text stand in. */
+export function cardFace(c: NeedCard, now = Date.now()): { area: string; status: string; does: string; facts: [string, string][]; text: string } {
+  const old = !c.status;
+  return {
+    area: c.area || c.whose || needChip(c),
+    status: c.status || [c.due ? `due ${c.due}` : "", waitingLabel(c.since, now)].filter(Boolean).join(" · "),
+    does: old ? c.context : c.does ?? "", facts: c.facts ?? [], text: old ? c.more ?? "" : "",
+  };
+}
+/** Only addresses that open on a phone and belong to him or to a sign-in page Bench names. */
+export function phoneLink(url: string): boolean {
+  return /^https:\/\/(claude\.ai\/(code|artifact)\/|app\.asana\.com\/|mail\.google\.com\/|github\.com\/|my\.tiller\.com|www\.zillow\.com\/|www\.amazon\.com\/)/.test(url);
 }
 /** The card's age from its since date (Bench E1: every card shows its age): "new today", "since yesterday",
     "waiting 10d"; "" for an unreadable date. */

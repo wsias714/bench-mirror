@@ -15,7 +15,7 @@ export type Payload =
   | { v: 1; id: string; kind: "hs_attach"; created: string; file: string; entry: string }
   | { v: 1; id: string; kind: "twm_desk"; created: string; set: string; answers: Record<string, { choice: string; note: string }> }
   | { v: 1; id: string; kind: "item_note"; created: string; item: string; text: string }
-  | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer"; note: string; fp: string }
+  | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer" | "mute" | "unmute"; note: string; fp: string }
   | { v: 1; id: string; kind: "feedback"; created: string; app: "bench-mirror"; fkind: "bug" | "idea" | "other"; fversion: string; text: string };
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
@@ -41,8 +41,8 @@ export const itemNote = (item: string, text: string, now = new Date(), id = uuid
 
 /** Wade's checklist (Bench E1): approve or deny one Needs card, with an optional comment. `card` is the opaque card id
     from the snapshot; `fp` is the version of the card this screen showed, so a card that changed since is refused
-    with its new text instead of guessed. Bench applies it through the same code as the desktop buttons. */
-export const needAct = (card: string, action: "approve" | "deny" | "answer", note = "", fp = "", now = new Date(), id = uuid()): Payload =>
+    with its new text instead of guessed. "mute" hides the card's whole kind and "unmute" brings a hidden kind back. Bench applies it through the same code as the desktop buttons. */
+export const needAct = (card: string, action: "approve" | "deny" | "answer" | "mute" | "unmute", note = "", fp = "", now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "need_act", card, action, note: note.trim().slice(0, 1000), fp });
 
 export const lpPick = (lp: string, key: string, picked: boolean, now = new Date(), id = uuid()): Payload =>

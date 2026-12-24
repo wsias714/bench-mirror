@@ -117,12 +117,11 @@ test("tab badges come from the one Needs list, threads fall back to the thread c
 
 import { splitNeeds } from "./snapshot.ts";
 test("needs split into his items and system upkeep; an old snapshot is all life", () => {
-  const it = (id: string, group?: string) => ({ id, kind: "k", title: id, context: "", reply: "r", since: "", due: "", group });
-  const s = splitNeeds({ available: true, items: [it("a", "life"), it("b", "upkeep"), it("c")], upkeep: [{ kind: "k", count: 1, reply: "x" }] });
+  const it = (id: string, group?: string) => ({ id, kind: "k", title: id, context: "", since: "", due: "", group });
+  const s = splitNeeds({ available: true, items: [it("a", "life"), it("b", "upkeep"), it("c")] });
   assert.deepEqual(s.life.map((c) => c.id), ["a", "c"]);
   assert.deepEqual(s.upkeep.map((c) => c.id), ["b"]);
-  assert.equal(s.groups.length, 1);
-  assert.deepEqual(splitNeeds({ available: true }), { life: [], projects: [], upkeep: [], groups: [] });
+  assert.deepEqual(splitNeeds({ available: true }), { life: [], projects: [], upkeep: [] });
   const p = splitNeeds({ available: true, items: [{ ...it("d"), open_project: "Shed" }, it("e"), { ...it("f"), open_project: "Shed" }] });
   assert.deepEqual(p.life.map((c) => c.id), ["e"]);
   assert.deepEqual(p.projects.map((x) => [x.title, x.steps.map((c) => c.id)]), [["Shed", ["d", "f"]]]);
@@ -154,4 +153,16 @@ test("what the nightly loop handled reads as one line each", () => {
 test("what is about to slip reads as one line each", () => {
   assert.equal(aheadLine({ why: "Due soon, nothing moving it", title: "Sample", when: "2026-11-24" }), "Due soon, nothing moving it · Sample · 11-24");
   assert.equal(aheadLine({ why: "Two cards on one matter", title: "Sample", when: "" }), "Two cards on one matter · Sample");
+});
+
+import { cardFace, phoneLink } from "./snapshot.ts";
+test("a card shows its shape; one from an older snapshot falls back to its own context and dates", () => {
+  const base = { id: "a", kind: "bench_item", title: "T", context: "old line", since: "", due: "2027-01-05" };
+  assert.deepEqual(cardFace({ ...base, area: "AWT · Rent", status: "Overdue · 2 days", does: "", facts: [["Due", "Jan 5"]] }),
+    { area: "AWT · Rent", status: "Overdue · 2 days", does: "", facts: [["Due", "Jan 5"]], text: "" });
+  assert.deepEqual(cardFace({ ...base, whose: "House", more: "long text" }), { area: "House", status: "due 2027-01-05", does: "old line", facts: [], text: "long text" });
+});
+test("only known https addresses become links", () => {
+  assert.ok(phoneLink("https://app.asana.com/0/0/1/f") && phoneLink("https://claude.ai/code/session_x"));
+  for (const u of ["http://claude.ai/code/x", "https://claude.ai.evil.example/code/x", "javascript:alert(1)", "/local"]) assert.ok(!phoneLink(u), u);
 });

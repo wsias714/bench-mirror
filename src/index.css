@@ -127,14 +127,20 @@ button.wide { width: 100%; margin-top: 8px; text-align: center; }
 .pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; background: #fff; }
 .wide-link { display: block; min-height: 44px; line-height: 44px; text-align: center; }
 
-/* Needs you: a short line by default, the longer explanation on tap (Wade 2026-11-18) */
-.need-more > summary { cursor: pointer; list-style: none; display: flex; gap: 6px; align-items: baseline; }
-.need-more > summary::-webkit-details-marker { display: none; }
-.need-more > summary::after { content: "More ▸"; flex: none; opacity: .7; }
-.need-more[open] > summary::after { content: "Less ▾"; }
-.need-more .need-short { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.need-more[open] .need-short { display: block; }
-.need-steps { margin: 4px 0 2px; padding-left: 20px; }
+/* Needs you (Bench 2026-12-24): area and status, title, what it does, what follows, buttons, then Details */
+.need-area { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+.need-area b { color: var(--navy); }
+.need-does { margin-top: 4px; font-size: 15px; } .need-then { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.need-details { margin-top: 6px; }
+.need-details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; color: var(--accent); font-size: 15px; }
+.need-details > summary::-webkit-details-marker { display: none; }
+.need-details > summary::after { content: "▾"; margin-left: 6px; } .need-details[open] > summary::after { content: "▴"; }
+.need-fact { font-size: 14px; margin: 0 0 10px; } .need-fact b, .cmd-box > b { display: block; font-size: 12px; color: var(--muted); }
+.need-doc { white-space: pre-wrap; } .need-status { color: var(--muted); margin-top: 2px; }
+.card.need .row button, .card.need .row a.btn { flex: 1 1 auto; justify-content: center; text-align: center; font-size: 15px; }
+.need-hidden { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 6px; font-size: 14px; }
+a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 40%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; text-decoration: none; }
+.need-steps { margin: 4px 0 2px; padding-left: 20px; font-size: 15px; }
 .need-steps li { margin: 2px 0; }
 
 .need-upkeep { margin: 10px 0; padding-top: 6px; border-top: 1px solid rgba(127,127,127,.25); }

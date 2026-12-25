@@ -7,7 +7,7 @@ import {
 } from "./lib/dropbox.ts";
 import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
-import { agoLabel, ageMinutes, aheadLine, decisionLine, handledLine, dueLabel, needsSummary, parseSnapshot, todayMore, pill, splitNeeds, tabBadge } from "./lib/snapshot.ts";
+import { agoLabel, ageMinutes, localTime, aheadLine, decisionLine, handledLine, dueLabel, needsSummary, parseSnapshot, todayMore, pill, splitNeeds, tabBadge } from "./lib/snapshot.ts";
 import type { Card, Ev, Housekeeping, Needs, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
 import HomeschoolView from "./Homeschool.tsx";
 import TwmView from "./Twm.tsx";
@@ -79,7 +79,7 @@ const HkCard = ({ h }: { h: Housekeeping }) => (
     ))}
     <div className="stats">
       {h.more ? `${h.more} more waiting · ` : ""}{h.stale ? `${h.stale} outdated dropped · ` : ""}{h.fixed ? `${h.fixed} fixed overnight · ` : ""}
-      decide them on the Today tab, under System upkeep
+      decide them on Today, under System upkeep
     </div>
   </>
 );
@@ -141,7 +141,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
         <h2>Top of the list</h2>
         {s.today.top.length ? s.today.top.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text="Nothing ranked today." />}
         <h2>Remaining (oldest first)</h2>
-        {s.today.outstanding.length ? s.today.outstanding.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text="Nothing else waiting." />}
+        {s.today.outstanding.length ? s.today.outstanding.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text={todayMore(s.today) ? "The rest is on the desktop." : "Nothing else waiting."} />}
         {todayMore(s.today) ? <div className="stats">{todayMore(s.today)}</div> : null}
       </>
     );
@@ -152,7 +152,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
   if (tab === "threads") {
     return (
       <>
-        <div className="stats"><b>{s.threads.needs_you}</b> waiting on you · as of {s.threads.as_of.slice(11, 16) || "?"}</div>
+        <div className="stats"><b>{s.threads.needs_you}</b> waiting on you · as of {localTime(s.threads.as_of) || "?"}</div>
         {s.threads.error && <p className="err">{s.threads.error}</p>}
         {s.threads.housekeeping?.items.length ? <HkCard h={s.threads.housekeeping} /> : null}
         {s.threads.pass?.length ? (
@@ -255,7 +255,7 @@ export default function App() {
       <div className="top">
         <div>
           <h1>Bench</h1>
-          <p className="sub">Mirror (answers TWM only){snap ? ` · as of ${agoLabel(ageMinutes(snap, now))}` : ""}</p>
+          <p className="sub">{snap ? `as of ${agoLabel(ageMinutes(snap, now))}` : ""}</p>
         </div>
         <div className="top-r">
           <button className={`pill ${p.kind}`} onClick={() => (connected ? void load() : setSheet(true))} aria-label="Refresh"><span className="dot" />{p.text}</button>
@@ -327,7 +327,7 @@ function Settings({ fb, onClose, onChange, onForget }: { fb?: Snapshot["your_fee
         <h2>Settings</h2>
         <button className="primary" onClick={openFeedback}>Send feedback</button>
         <YourFeedback fb={fb} />
-        <p className="note">This app reads one file Bench writes to your private Dropbox app folder. It can send TWM answers (queue decisions and the CEO desk) as new files in that folder's inbox; Bench checks and applies them. It can't change anything else.</p>
+        <p className="note">This app reads what Bench writes to your private Dropbox app folder. Each tap goes back as a new file there, and Bench applies it within 15 minutes.</p>
         <label className="field">Dropbox app key
           <input value={key} onChange={(e) => setKey(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="from the Dropbox app console" />
         </label>

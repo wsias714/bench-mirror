@@ -65,7 +65,12 @@ function Row({ a, send, can, desk }: { a: DeskAction; send: Sender; can: boolean
           <input className="ans" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your answer" maxLength={2000} />
           <div className="row"><button className="primary" disabled={busy || !text.trim()} onClick={() => void go(queueAnswer(a.qid, text))}>Answer</button></div>
         </>)}
-      {can && !decision && !checkin && <div className="row"><button className="primary" disabled={busy} onClick={() => void go(deskDone(a.title))}>Done</button></div>}
+      {can && a.pick && !decision && !checkin && (
+        <>
+          <input className="ans" value={text} onChange={(e) => setText(e.target.value)} placeholder="Which ones?" maxLength={1000} />
+          <div className="row"><button className="primary" disabled={busy || !text.trim()} onClick={() => void go(deskDone(a.title, text))}>Send my choice</button></div>
+        </>)}
+      {can && !a.pick && !decision && !checkin && <div className="row"><button className="primary" disabled={busy} onClick={() => void go(deskDone(a.title))}>Done</button></div>}
       {!can && !checkin && <div className="meta">Connect Dropbox in Settings to respond.</div>}
       {err && <div className="err">{err}</div>}
       <Comment file={FEEDBACK_FILES.delivery} where="On your desk" item={a.title} />

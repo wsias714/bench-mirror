@@ -43,7 +43,7 @@ export interface Board {
 }
 export interface Feedback { id: string; file: string; where: string; item: string; text: string; status: "open" | "answered"; answered: string; answer: string }
 export interface Surfaces { available: boolean; night?: string; ok?: boolean; surfaces?: { surface: string; ok: boolean; why: string }[] }
-export interface DeskAction { id: string; kind: "decision" | "checkin" | "pdf" | "link" | "task"; title: string; context?: string; action: string; due: string; qid: string; set: string; status: string; waiting_days: number; nudge: boolean; pdf: boolean }
+export interface DeskAction { id: string; kind: "decision" | "checkin" | "pdf" | "link" | "task"; title: string; context?: string; action: string; due: string; qid: string; set: string; status: string; waiting_days: number; nudge: boolean; pdf: boolean; /** Asks for a choice: a bare Done is refused. */ pick?: boolean }
 export interface DeskActions { available: boolean; generated?: string; waiting?: number; hidden_private?: number; items?: DeskAction[] }
 export interface Twm {
   actions?: DeskActions;
@@ -281,6 +281,12 @@ export function agoLabel(min: number | null): string {
   return `${Math.round(min / 1440)}d ago`;
 }
 
+/** A stamp Bench wrote (often UTC) as this phone's clock reads it: "HH:MM", "" when unreadable. */
+export function localTime(iso: string): string {
+  const d = new Date(iso);
+  return !iso || Number.isNaN(d.getTime()) ? "" : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 export function dueLabel(days: number | null): string {
   if (days === null) return "";
   if (days < 0) return `${-days}d overdue`;
@@ -295,9 +301,7 @@ export const STATE_WARN_MIN = 120;
 export function stateAsOf(s: Pick<Snapshot, "generated_at"> & { state?: { generated_at?: string } }, now = Date.now()): { label: string; warn: boolean } {
   const t = Date.parse(s.state?.generated_at || s.generated_at);
   if (Number.isNaN(t)) return { label: "as of unknown time", warn: true };
-  const d = new Date(t);
-  const hh = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  return { label: `as of ${hh}`, warn: Math.max(0, Math.round((now - t) / 60000)) > STATE_WARN_MIN };
+  return { label: `as of ${localTime(new Date(t).toISOString())}`, warn: Math.max(0, Math.round((now - t) / 60000)) > STATE_WARN_MIN };
 }
 
 /** "3d overdue" / "in 12d" for a State row's next deadline. */

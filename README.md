@@ -1,6 +1,6 @@
 # Bench Mirror
 
-A read-only phone view of a personal task console: today's and outstanding items, an approval queue, this week's deadlines, one project's status and thread status. A static PWA on GitHub Pages that needs no VPN.
+A phone view of a personal task console: today's and outstanding items, an approval queue, this week's deadlines, one project's status and thread status. A static PWA on GitHub Pages that needs no VPN.
 
 The Money app is maintained separately at [wsias714.github.io/money](https://wsias714.github.io/money/). The legacy `/money/` path redirects there for existing home-screen shortcuts.
 

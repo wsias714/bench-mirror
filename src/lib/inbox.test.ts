@@ -39,7 +39,8 @@ test("LP pick and submit payloads carry exactly the fields Bench's schema accept
 });
 
 test("Done on a desk item is a twm_feedback comment aimed at On your desk", () => {
-  assert.deepEqual(deskDone("Sign it", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "twm_feedback", file: "ops/DELIVERY.md", where: "On your desk", item: "Sign it", text: "Done (marked from phone)" });
+  assert.equal((deskDone("Pick two", " 2 and 7 ", now, ID) as { text: string }).text, "Done. My choice: 2 and 7");
+  assert.deepEqual(deskDone("Sign it", "", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "twm_feedback", file: "ops/DELIVERY.md", where: "On your desk", item: "Sign it", text: "Done (marked from phone)" });
 });
 
 test("a card note is the exact item_note payload Bench validates", () => {

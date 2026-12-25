@@ -60,7 +60,7 @@ export function QueueCard({ q, send, can }: { q: NonNullable<Twm["decisions_wait
             {q.default && <div className="meta">Default: {q.default}</div>}
             <input className="ans" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type an answer" maxLength={2000} />
             <div className="row">
-              {q.default && <button disabled={busy} onClick={() => void go(queueAcceptDefault(q.id))}>Accept default</button>}
+              {q.default && <button disabled={busy || !!text.trim()} onClick={() => void go(queueAcceptDefault(q.id))}>Accept default</button>}
               <button className="primary" disabled={busy || !text.trim()} onClick={() => void go(queueAnswer(q.id, text))}>Send answer</button>
             </div>
           </>

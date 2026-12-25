@@ -26,6 +26,8 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
     setBusy(false);
     if (m) setErr(m); else { mark(key); if (!keep) { clear(); setOpen(false); } }
   };
+  // Typed words are the answer: while there are any, Accept lean is off, so it can't go out in their place.
+  const words = typed && !!note.trim();
   const act = (action: NeedDo) => void post(needAct(c.id, action, note, c.fp ?? ""), actKey);
   const links = (c.links ?? []).filter((l) => phoneLink(l.url));
   const top = acts.length < 2 ? links.slice(0, 1) : [];    // the thing to open sits beside the button when there is room
@@ -43,10 +45,10 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
       {done ? <div className="meta">{SENT}</div> : (
         <>
           {typed && can ? <textarea className="ans" rows={3} maxLength={1000} value={note} onChange={(ev) => setNote(ev.target.value)} aria-label="Your answer"
-            placeholder="Your answer, or a note to send with Accept lean" /> : null}
+            placeholder="Your answer" /> : null}
           <div className="row">
             {can ? acts.map((a) => (
-              <button key={a.do} className={a.do === "approve" ? "primary" : ""} disabled={busy || (a.do === "answer" && !note.trim())} onClick={() => act(a.do)}>{a.label}</button>
+              <button key={a.do} className={a.do === (words ? "answer" : "approve") ? "primary" : ""} disabled={busy || (a.do === "answer" ? !words : words)} onClick={() => act(a.do)}>{a.label}</button>
             )) : null}
             {c.kind === "twm_summary" && go ? <button className="primary" onClick={() => go("twm")}>Open TWM</button> : null}
             {c.kind === "lp_review" && go ? <button className="primary" onClick={() => go("school")}>Open School</button> : null}

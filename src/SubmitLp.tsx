@@ -8,7 +8,7 @@ import type { Sender } from "./Answer.tsx";
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 const lastText = (l: NonNullable<LpSubmit["last"]>) =>
-  `${l.outcome === "placed" ? `placed ${l.placed} files` : l.outcome === "failed" ? "copy failed part-way; nothing was removed, submit again to finish" : l.outcome === "refused" ? `refused (${l.reason.join(", ") || "checklist"})` : l.outcome === "stale-plan" ? "the list changed, review and submit again" : l.outcome} · ${l.at.slice(5, 10)} ${l.at.slice(11, 16)} UTC`;
+  `${l.outcome === "placed" ? `placed ${l.placed} files` : l.outcome === "failed" ? "copy failed part-way; nothing was removed, submit again to finish" : l.outcome === "refused" ? `refused (${l.reason.join(", ") || "checklist"})` : l.outcome === "stale-plan" ? "the list changed, review and submit again" : l.outcome} · ${new Date(l.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
 
 /** Pick the work samples, see the checklist, then confirm. Bench runs the same checks again before it places
     anything in the school's folder, so a stale phone screen cannot submit something that no longer passes. */

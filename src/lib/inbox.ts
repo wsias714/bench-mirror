@@ -31,9 +31,10 @@ export const deskAnswers = (set: string, answers: Record<string, { choice: strin
 export const twmFeedback = (file: string, where: string, item: string, text: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "twm_feedback", file, where, item: item.slice(0, 200), text: text.trim() });
 
-/** Marks one "On your desk" item done: the same Done comment the desktop button files (TWM's COO applies it that night). */
-export const deskDone = (title: string, now = new Date(), id = uuid()): Payload =>
-  twmFeedback("ops/DELIVERY.md", "On your desk", title, "Done (marked from phone)", now, id);
+/** Marks one "On your desk" item done: the same Done comment the desktop button files (TWM's COO applies it that night).
+    An item that asks for a choice carries it; Bench refuses a bare Done there. */
+export const deskDone = (title: string, choice = "", now = new Date(), id = uuid()): Payload =>
+  twmFeedback("ops/DELIVERY.md", "On your desk", title, choice.trim() ? `Done. My choice: ${choice.trim()}` : "Done (marked from phone)", now, id);
 
 /** A progress note on one card; `item` is the opaque card id from the snapshot. Bench caps it at 1000 characters. */
 export const itemNote = (item: string, text: string, now = new Date(), id = uuid()): Payload =>

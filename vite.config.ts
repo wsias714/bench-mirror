@@ -32,7 +32,7 @@ export default defineConfig({
       manifest: {
         name: "Bench Mirror",
         short_name: "Bench",
-        description: "Read-only phone view of Bench: Today, Deck, this week, TWM and threads.",
+        description: "Bench on the phone: what waits on you, this week, TWM and school.",
         theme_color: "#2D4A6B",
         background_color: "#f4f3ef",
         display: "standalone",

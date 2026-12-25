@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ageMinutes, agoLabel, dueLabel, isStale, parseSnapshot, pill, stateAsOf, stateDue } from "./snapshot.ts";
+import { ageMinutes, agoLabel, dueLabel, isStale, localTime, parseSnapshot, pill, stateAsOf, stateDue } from "./snapshot.ts";
 
 const base = {
   schema: 1, generated_at: "2026-10-23T12:00:00+00:00", stale_after_min: 45, read_only: true,
@@ -30,6 +30,13 @@ test("parseSnapshot accepts a good file and rejects bad ones", () => {
   assert.throws(() => parseSnapshot(JSON.stringify({ ...base, schema: 2 })), /newer/);
   assert.throws(() => parseSnapshot(JSON.stringify({ ...base, deck: undefined })), /missing/);
   assert.throws(() => parseSnapshot("not json"));
+});
+
+test("a UTC stamp reads on this phone's clock", () => {
+  const at = new Date(2026, 11, 25, 9, 5);
+  assert.equal(localTime(at.toISOString()), "09:05");
+  assert.equal(localTime(at.toISOString().replace(".000Z", "+00:00")), "09:05");
+  assert.equal(localTime(""), "");
 });
 
 test("age and staleness", () => {

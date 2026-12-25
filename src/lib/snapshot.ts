@@ -149,7 +149,7 @@ export interface NeedCard {
   /** The broad open project this card is a step of ("Garage remodel"); a title from Bench's fixed list (Bench 11-30). */
   open_project?: string;
   /** The last day Later may hide it until, and the Today or Week row about the same task (Bench 2026-12-25). */
-  later_max?: string; row?: string;
+  later_max?: string; row?: string; /** Due today or overdue, by Bench's clock. */ due_now?: boolean;
 }
 /** "answer" (a TWM interview card, Bench 2026-11-20) sends the typed text as the answer, so it needs the box filled. */
 export type NeedDo = "approve" | "deny" | "answer";
@@ -163,6 +163,25 @@ export interface Handled { what: string; title: string; at: string; undone: bool
 export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; /** Kinds he switched off with "Don't show these". */ muted?: { id: string; label: string; count: number }[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; later?: PutOff[]; /** What stayed below Wade: one line of counts (Bench decision levels, 11-24 and 11-29). */ levels_digest?: string;
   /** Cards that stay on the desktop only (NCPT patient data; Bench 2026-11-19 evening): a count, never a card. */
   desk_only?: number }
+/** How many things Today shows before it folds the rest. */
+export const NOW_SHOWN = 5;
+export interface TodayPlan { now: NeedCard[]; nowRows: Ev[]; rest: NeedCard[]; projects: { title: string; steps: NeedCard[] }[]; rows: Ev[]; upkeep: NeedCard[]; more: number; dueNow: number }
+/** Today in two parts (Wade 12-25): the first five cards in Bench's own order (by date and urgency), then everything else, counted,
+    with how many of those are due today or overdue. A task with a card is not listed again as a row; rows due now fill free places. */
+export function planToday(s: Pick<Snapshot, "today" | "needs">, goneCard: (c: NeedCard) => boolean = () => false, goneRow: (e: Ev) => boolean = () => false): TodayPlan {
+  const all = s.needs?.available ? s.needs.items ?? [] : [];
+  const { life, projects: groups, upkeep } = splitNeeds({ available: true, items: all.filter((c) => !goneCard(c)) });
+  const mine = all.filter((c) => c.group !== "upkeep" && !goneCard(c));
+  const now = mine.slice(0, NOW_SHOWN), kept = new Set(now.map((c) => c.id));
+  const carded = new Set(all.map((c) => c.row).filter(Boolean));
+  const late = (e: Ev) => e.days !== null && e.days <= 0;
+  const rows = [...s.today.top, ...s.today.outstanding].filter((e) => !carded.has(e.id) && !goneRow(e)).sort((a, b) => a.due.localeCompare(b.due));
+  const nowRows = rows.filter(late).slice(0, NOW_SHOWN - now.length), left = rows.filter((e) => !nowRows.includes(e));
+  const rest = life.filter((c) => !kept.has(c.id));
+  const projects = groups.map((g) => ({ ...g, steps: g.steps.filter((c) => !kept.has(c.id)) })).filter((g) => g.steps.length);
+  const folded = [...rest, ...projects.flatMap((g) => g.steps), ...upkeep];
+  return { now, nowRows, rest, projects, rows: left, upkeep, more: folded.length + left.length, dueNow: folded.filter((c) => c.due_now).length + left.filter(late).length };
+}
 /** His items first; the system's own upkeep collapsed below. Finished threads are not
     cards (Bench levels wave 2, 2026-11-29): the digest line under the list counts them. */
 export function splitNeeds(n: Needs): { life: NeedCard[]; projects: { title: string; steps: NeedCard[] }[]; upkeep: NeedCard[] } {
@@ -227,18 +246,6 @@ export function aheadLine(a: Ahead): string {
 export function handledLine(h: Handled): string {
   return `${h.what} · ${h.title}${h.undone ? " · undone" : ""}`;
 }
-/** The one summary line under the heading: count, cards past the cap, unreadable sources. Every card is on the phone
-    with its own text since 2026-11-19 evening; one with patient data stays at the desk and is only counted
-    ("N items on desktop only"). An older snapshot's `private` count still reads "more on the desktop". */
-export function needsSummary(n: Needs): string {
-  const bits = [`${n.count ?? 0} waiting on you`];
-  const more = (n.private ?? 0) + (n.more ?? 0);
-  if (more) bits.push(`${more} more on the desktop`);
-  if (n.desk_only) bits.push(`${n.desk_only} item${n.desk_only === 1 ? "" : "s"} on desktop only`);
-  if (n.unreadable) bits.push(`${n.unreadable} source(s) unreadable, list may be short`);
-  return bits.join(" · ");
-}
-
 /** Everything he put off, soonest back first; a card and its row are one task. */
 export function putOff(s: Pick<Snapshot, "today" | "needs">): PutOff[] {
   const cards = s.needs?.later ?? [], rows = new Set(cards.map((c) => c.row));
@@ -249,12 +256,6 @@ export function putOff(s: Pick<Snapshot, "today" | "needs">): PutOff[] {
     still listed was refused or is waiting, so it shows again. */
 export const PASS_MS = 17 * 60000;
 export const settled = (tapped: number, generatedAt: string): boolean => Date.parse(generatedAt) > tapped + PASS_MS;
-
-/** Under Today's lists: what the phone leaves out (the rest past the cap, and private rows, never tagged). */
-export function todayMore(t: { more?: number; hidden?: number }): string {
-  const n = (t.more ?? 0) + (t.hidden ?? 0);
-  return n ? `${n} more on the desktop` : "";
-}
 
 export interface Snapshot {
   schema: number; generated_at: string; stale_after_min: number; read_only: boolean;

@@ -7,20 +7,16 @@ import {
 } from "./lib/dropbox.ts";
 import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
-import { agoLabel, ageMinutes, localTime, aheadLine, decisionLine, handledLine, dueLabel, needsSummary, parseSnapshot, todayMore, pill, putOff, settled, splitNeeds, tabBadge } from "./lib/snapshot.ts";
-import type { Card, Ev, Housekeeping, Needs, PassRow, PutOff, Snapshot, Thread } from "./lib/snapshot.ts";
+import { localTime, parseSnapshot, pill, tabBadge } from "./lib/snapshot.ts";
+import type { Card, Housekeeping, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
 import HomeschoolView from "./Homeschool.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
-import CardNotes from "./CardNotes.tsx";
-import NeedCardRow, { HiddenKinds } from "./NeedCard.tsx";
-import type { Sender } from "./Answer.tsx";
+import NeedCardRow from "./NeedCard.tsx";
+import TodayView, { Empty, WeekView, shortDate } from "./Today.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 import UndoBar from "./UndoBar.tsx";
-import { taskKey } from "./RowActions.tsx";
-import { useSent } from "./Answer.tsx";
-import { rowLater, sentKey } from "./lib/inbox.ts";
 
 type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state";
 const TABS: [Tab, string][] = [["today", "Today"], ["state", "State"], ["deck", "Deck"], ["week", "Week"], ["school", "School"], ["twm", "TWM"], ["threads", "Projects"]];
@@ -35,44 +31,6 @@ const readCached = (): Snapshot | null => {
   }
 };
 
-/** Rows and cards he finished or put off leave the screen at once; one still listed after a full Bench pass comes back. */
-function useGone(generated: string) {
-  const { at } = useSent();
-  const gone = (keys: string[]) => keys.some((k) => { const t = at(k); return t > 0 && !settled(t, generated); });
-  return {
-    row: (e: { id: string }) => gone([taskKey(e)]),
-    card: (c: { id: string; row?: string }) => gone([taskKey(c), sentKey("d", "act", c.id), sentKey("d", "mute", c.id)]),
-  };
-}
-
-/** What he put off, each with a way back. */
-function PutOffList({ list, send, can }: { list: PutOff[]; send: Sender; can: boolean }) {
-  const { waiting, mark } = useSent();
-  const [err, setErr] = useState("");
-  if (!list.length) return null;
-  const back = async (x: PutOff) => { const m = await send(rowLater(x.id, "")); if (m) setErr(m); else mark(sentKey("d", "back", x.id)); };
-  return (
-    <details className="need-upkeep">
-      <summary className="meta"><b>Put off ({list.length})</b></summary>
-      {list.map((x) => (
-        <div className="need-hidden" key={x.id}>
-          <span>{x.title} <span className="meta">until {shortDate(x.until)}</span></span>
-          {waiting(sentKey("d", "back", x.id)) ? <span className="meta">Coming back</span> : can ? <button onClick={() => void back(x)}>Show now</button> : null}
-        </div>))}
-      {err && <div className="err">{err}</div>}
-    </details>
-  );
-}
-
-function EventRow({ e, send, can }: { e: Ev; send: Sender; can: boolean }) {
-  return (
-    <div className="card">
-      <div className="t">{e.title}</div>
-      <div className="meta"><span className="chip">{e.domain}</span>{e.days !== null && e.days < 0 ? <span className="bad">{dueLabel(e.days)}</span> : dueLabel(e.days)} · {e.due}{e.respaced_from ? ` (moved from ${e.respaced_from})` : ""}</div>
-      <CardNotes e={e} send={send} can={can} />
-    </div>
-  );
-}
 const CardRow = ({ c }: { c: Card }) => (
   <div className="card">
     <div className="t">{c.title}</div>
@@ -86,10 +44,6 @@ const ThreadRow = ({ t }: { t: Thread }) => (
     <div className="meta"><span className="chip">{t.project}</span>{t.status}{t.needs_you ? " · needs you" : ""}</div>
   </div>
 );
-const shortDate = (iso: string) => {
-  const d = new Date(`${iso}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
 /** One line per thread the keep-moving pass started. A moved-on thread says so instead of repeating an old outcome. */
 const PassCard = ({ r }: { r: PassRow }) => (
   <div className={`card${r.state === "needs you" ? " need" : ""}`}>
@@ -116,75 +70,11 @@ const HkCard = ({ h }: { h: Housekeeping }) => (
     </div>
   </>
 );
-const Empty = ({ text }: { text: string }) => <div className="empty">{text}</div>;
-/** His items on top; the system's own upkeep under one collapsed row (REVIEW-nav 2). */
-const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => void }) => {
-  const { life, projects, upkeep } = splitNeeds(n);
-  const row = (c: NonNullable<Needs["items"]>[number]) => <NeedCardRow key={c.id} c={c} now={now} send={sendAnswer} can={isConnected()} go={go} />;
-  return (
-    <>
-      <h2>Needs you</h2>
-      <div className="stats">{needsSummary(n)}</div>
-      {life.map(row)}
-      {projects.map((p) => (
-        <details key={p.title} className="need-upkeep" open>
-          <summary className="meta"><b>{p.title}</b> · open project · {p.steps.length} step{p.steps.length === 1 ? "" : "s"}</summary>
-          {p.steps.map(row)}
-        </details>
-      ))}
-      {upkeep.length ? (
-        <details className="need-upkeep">
-          <summary className="meta"><b>System upkeep ({upkeep.length})</b> · the machine's own housekeeping</summary>
-          {upkeep.map(row)}
-        </details>
-      ) : null}
-      {!(n.items ?? []).length && !n.private && !n.more && !n.desk_only ? <Empty text="Nothing waits on you." /> : null}
-      {n.decided?.length ? (
-        <details className="need-upkeep">
-          <summary className="meta"><b>Your recent choices ({n.decided.length})</b> · from the phone or the desk, last 7 days</summary>
-          {n.decided.map((d, i) => <div key={i} className={d.ok ? "meta" : "err"}>{d.at.slice(5, 10)} · {d.by} · {decisionLine(d)}</div>)}
-        </details>
-      ) : null}
-      {n.ahead?.length ? (
-        <details className="need-upkeep" open>
-          <summary className="meta"><b>About to slip ({n.ahead.length})</b> · due soon with nothing moving it</summary>
-          {n.ahead.map((a, i) => <div key={i} className="err">{aheadLine(a)}</div>)}
-        </details>
-      ) : null}
-      {n.handled?.length ? (
-        <details className="need-upkeep">
-          <summary className="meta"><b>Handled overnight ({n.handled.length})</b> · from your notes, last 3 days</summary>
-          {n.handled.map((h, i) => <div key={i} className="meta">{h.at.slice(5, 10)} · {handledLine(h)}</div>)}
-        </details>
-      ) : null}
-      {n.muted?.length ? <HiddenKinds list={n.muted} send={sendAnswer} can={isConnected()} /> : null}
-      {n.levels_digest ? <div className="meta">{n.levels_digest}</div> : null}
-    </>
-  );
-};
-
 function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t: Tab) => void }) {
-  const gone = useGone(s.generated_at);
   if (tab === "state") return <StateView s={s} now={now} />;
-  if (tab === "today") {
-    const c = s.today.counts;
-    const top = s.today.top.filter((e) => !gone.row(e)), rest = s.today.outstanding.filter((e) => !gone.row(e));
-    return (
-      <>
-        {s.needs?.available ? <NeedsBlock n={{ ...s.needs, items: (s.needs.items ?? []).filter((x) => !gone.card(x)) }} now={now} go={go} /> : null}
-        <div className="stats"><b>{c.overdue}</b> overdue · <b>{c.upcoming}</b> upcoming · {c.active} active</div>
-        <h2>Top of the list</h2>
-        {top.length ? top.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text="Nothing ranked today." />}
-        <h2>Remaining (oldest first)</h2>
-        {rest.length ? rest.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text={todayMore(s.today) ? "The rest is on the desktop." : "Nothing else waiting."} />}
-        {todayMore(s.today) ? <div className="stats">{todayMore(s.today)}</div> : null}
-        <PutOffList list={putOff(s)} send={sendAnswer} can={isConnected()} />
-      </>
-    );
-  }
+  if (tab === "today") return <TodayView s={s} now={now} send={sendAnswer} can={isConnected()} go={go} />;
   if (tab === "deck") return s.deck.length ? <>{s.deck.map((c) => <CardRow key={c.id} c={c} />)}</> : <Empty text="Deck is clear." />;
-  const week = s.week.filter((e) => !gone.row(e));
-  if (tab === "week") return week.length ? <>{week.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />)}</> : <Empty text="No deadlines in the next 7 days." />;
+  if (tab === "week") return <WeekView s={s} now={now} send={sendAnswer} can={isConnected()} />;
   if (tab === "school") return <HomeschoolView h={s.homeschool} send={sendAnswer} can={isConnected()} />;
   if (tab === "threads") {
     return (
@@ -290,12 +180,9 @@ export default function App() {
   return (
     <div className="app">
       <div className="top">
-        <div>
-          <h1>Bench</h1>
-          <p className="sub">{snap ? `as of ${agoLabel(ageMinutes(snap, now))}` : ""}</p>
-        </div>
+        <h1>{TABS.find(([k]) => k === tab)?.[1]}</h1>
         <div className="top-r">
-          <button className={`pill ${p.kind}`} onClick={() => (connected ? void load() : setSheet(true))} aria-label="Refresh"><span className="dot" />{p.text}</button>
+          <button className={`pill ${p.kind}`} onClick={() => (connected ? void load() : setSheet(true))} aria-label={`Refresh. ${p.text}`}><span className="dot" />{p.text}</button>
           <button onClick={() => setSheet(true)} aria-label="Settings">⚙</button>
         </div>
       </div>

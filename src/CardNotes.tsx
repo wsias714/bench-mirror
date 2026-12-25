@@ -21,7 +21,7 @@ export default function CardNotes({ e, send, can }: { e: Noted; send: Sender; ca
     setBusy(false);
     if (m) setErr(m); else { mark(key); clear(); setOpen(false); }
   };
-  const add: ReactNode = can && !open ? <button onClick={() => setOpen(true)}>{e.notes ? `Notes (${e.notes})` : "Note"}</button> : null;
+  const add: ReactNode = can && !open ? <button className="quiet" onClick={() => setOpen(true)}>{e.notes ? `Notes (${e.notes})` : "Note"}</button> : null;
   return (
     <div className="fb">
       {can ? <RowActions x={e} send={send}>{add}</RowActions> : null}

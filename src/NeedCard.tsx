@@ -17,6 +17,7 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
   const typed = acts.some((a) => a.do === "answer");     // a TWM interview card: the box is the answer
   const [note, setNote, clear] = useDraft(`act:${c.id}`, "");
   const [open, setOpen] = useState(false);
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const { waiting, at, mark } = useSent();
@@ -54,7 +55,8 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
             {c.kind === "twm_summary" && go ? <button className="primary" onClick={() => go("twm")}>Open TWM</button> : null}
             {c.kind === "lp_review" && go ? <button className="primary" onClick={() => go("school")}>Open School</button> : null}
             {top.map((l) => <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
-            {can && !typed && !open ? <button disabled={busy} onClick={() => setOpen(true)}>Comment</button> : null}
+            {can && !typed && !open ? <button className="quiet" disabled={busy} onClick={() => setOpen(true)}>Comment</button> : null}
+            {more ? <button className="quiet last" aria-expanded={show} onClick={() => setShow(!show)}>Details</button> : null}
           </RowActions>
           {open ? (
             <>
@@ -71,16 +73,15 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
       {err && <div className="err">{err}</div>}
       {(c.note_list ?? []).map((n, i) => (
         <div className="fb-note answered" key={i}><span className="eyebrow">{n.at} · {n.by}</span> {n.text}{n.status ? <div className="need-status">{n.status}</div> : null}</div>))}
-      {more ? (
-        <details className="need-details">
-          <summary>Details</summary>
+      {more && show ? (
+        <div className="need-details">
           {f.facts.map(([k, v], i) => <div className="need-fact" key={i}><b>{k}</b>{v}</div>)}
           {f.text ? <div className="need-fact">{f.text}</div> : null}
           {c.doc ? <div className="need-fact"><b>{c.doc.title}</b><div className="need-doc">{c.doc.text}</div></div> : null}
           {c.withheld ? <div className="meta">Part of this is on the desktop only.</div> : null}
           {rest.length ? <div className="row">{rest.map((l) => <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}</div> : null}
           {c.mute && can && !done ? <div className="row"><button disabled={busy} onClick={() => void post(needAct(c.id, "mute", "", c.fp ?? ""), muteKey, true)}>Don't show these: {c.mute}</button></div> : null}
-        </details>
+        </div>
       ) : null}
     </div>
   );

@@ -8,10 +8,10 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
-.app { max-width: 640px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
-.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.app { max-width: 640px; margin: 0 auto; padding: calc(4px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .top-r { display: flex; gap: 8px; align-items: center; }
-h1 { font: 700 26px/1.1 Georgia, serif; margin: 4px 0 0; color: var(--navy); }
+h1 { font: 700 22px/1.1 Georgia, serif; margin: 0; color: var(--navy); }
 h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
 .sub, .note, .meta { color: var(--muted); font-size: 14px; }
 .sub { margin: 2px 0 0; font-size: 13px; }
@@ -20,7 +20,7 @@ button:disabled { opacity: .5; }
 button.primary { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--warn); outline-offset: 2px; }
 input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); margin: 6px 0; }
-.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border-radius: 999px; white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 0; background: none; padding: 0 4px; white-space: nowrap; color: var(--muted); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .pill.ok .dot { background: var(--ok); } .pill.stale .dot, .pill.offline .dot, .pill.syncing .dot { background: var(--warn); } .pill.error .dot { background: var(--bad); }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }  /* 7 tabs wrap to two rows instead of clipping */
@@ -28,7 +28,7 @@ input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 
 .tabs button { flex: 1 1 22%; padding: 0 7px; font-size: 13.5px; white-space: nowrap; }
 .tabs sup { font-size: 10px; margin-left: 2px; color: var(--warn); font-weight: 700; }
 .tabs button.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 6px; margin: 0 0 8px; overflow-wrap: anywhere; }
 .card.need { border-left: 5px solid var(--warn); background: var(--need); }
 .t { font-weight: 600; }
 .meta { margin-top: 2px; }
@@ -132,9 +132,6 @@ button.wide { width: 100%; margin-top: 8px; text-align: center; }
 .need-area b { color: var(--navy); }
 .need-does { margin-top: 4px; font-size: 15px; } .need-then { margin-top: 4px; font-size: 14px; color: var(--muted); }
 .need-details { margin-top: 6px; }
-.need-details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; color: var(--accent); font-size: 15px; }
-.need-details > summary::-webkit-details-marker { display: none; }
-.need-details > summary::after { content: "▾"; margin-left: 6px; } .need-details[open] > summary::after { content: "▴"; }
 .need-fact { font-size: 14px; margin: 0 0 10px; } .need-fact b { display: block; font-size: 12px; color: var(--muted); }
 .need-doc { white-space: pre-wrap; } .need-status { color: var(--muted); margin-top: 2px; }
 .card.need .row button, .card.need .row a.btn { flex: 1 1 auto; justify-content: center; text-align: center; font-size: 15px; }
@@ -151,8 +148,10 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .card.need.private > .t { font-style: italic; opacity: .8; }
 
 /* A row's buttons on one line: Done first, the rest beside it */
-.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .acts button, .acts a.btn, .acts .pickday { flex: 0 1 auto; min-height: 44px; font-size: 15px; padding: 0 14px; }
+.acts button.quiet { background: none; border: 0; padding: 0 8px; color: var(--accent); min-width: 0; } .acts button.quiet[aria-expanded="true"] { font-weight: 700; }
+.acts .last { order: 1; }
 .pickday { position: relative; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
 .pickday input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: .01; }
 .pickday input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -161,3 +160,10 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .undo { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 15; max-width: 616px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--navy); color: var(--bg); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
 .undo span { flex: 1 1 auto; min-width: 0; font-size: 15px; } .undo button { background: transparent; border-color: currentColor; color: inherit; font-weight: 700; }
 .bad-undo { background: var(--bad); }
+
+/* Everything past the first five, behind one line */
+.more-fold { margin-top: 12px; border-top: 1px solid var(--line); }
+.more-fold > summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: 16px; }
+.more-fold > summary::-webkit-details-marker { display: none; }
+.more-fold > summary::after { content: "▾"; color: var(--muted); } .more-fold[open] > summary::after { content: "▴"; }
+.need-upkeep > summary { min-height: 44px; display: flex; align-items: center; }

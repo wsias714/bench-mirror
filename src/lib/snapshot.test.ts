@@ -86,19 +86,7 @@ test("stateAsOf warns past two hours and on an unreadable stamp", () => {
   assert.equal(stateDue(null), "");
 });
 
-import { aheadLine, decisionLine, handledLine, needChip, needsSummary, todayMore, waitingLabel } from "./snapshot.ts";
-test("needs summary counts the cards not shown, with no private tag (Wade 2026-11-18)", () => {
-  assert.equal(needsSummary({ available: true, count: 10, private: 1, more: 0, unreadable: 0 }), "10 waiting on you · 1 more on the desktop");
-  assert.equal(needsSummary({ available: true, count: 10, private: 2, more: 3 }), "10 waiting on you · 5 more on the desktop");
-  // every card is on the phone now: placeholders are cards, not "more"
-  assert.equal(needsSummary({ available: true, count: 4, private: 0, private_shown: 2, more: 0 }), "4 waiting on you");
-  assert.doesNotMatch(needsSummary({ available: true, count: 4, private: 2 }), /private/);
-  assert.equal(needsSummary({ available: true, count: 0 }), "0 waiting on you");
-  // Bench 2026-11-19 evening: no placeholders; patient-data cards are a count only
-  assert.equal(needsSummary({ available: true, count: 30, private: 0, desk_only: 1 }), "30 waiting on you · 1 item on desktop only");
-  assert.equal(needsSummary({ available: true, count: 30, desk_only: 2 }), "30 waiting on you · 2 items on desktop only");
-  assert.match(needsSummary({ available: true, count: 3, unreadable: 1 }), /unreadable, list may be short/);
-});
+import { aheadLine, decisionLine, handledLine, needChip, planToday, waitingLabel } from "./snapshot.ts";
 test("waiting label counts whole days from since", () => {
   const now = Date.parse("2026-11-18T09:00:00");
   assert.equal(waitingLabel("2026-11-08", now), "waiting 10d");
@@ -132,12 +120,6 @@ test("needs split into his items and system upkeep; an old snapshot is all life"
   const p = splitNeeds({ available: true, items: [{ ...it("d"), open_project: "Shed" }, it("e"), { ...it("f"), open_project: "Shed" }] });
   assert.deepEqual(p.life.map((c) => c.id), ["e"]);
   assert.deepEqual(p.projects.map((x) => [x.title, x.steps.map((c) => c.id)]), [["Shed", ["d", "f"]]]);
-});
-
-test("Today's 'more on the desktop' line counts the rest and the private rows, untagged", () => {
-  assert.equal(todayMore({ more: 2, hidden: 3 }), "5 more on the desktop");
-  assert.equal(todayMore({}), "");
-  assert.equal(todayMore({ hidden: 1 }), "1 more on the desktop");
 });
 
 test("a recent choice says whether it applied, and why not", () => {
@@ -184,4 +166,25 @@ test("what he put off lists a card and its row once, soonest first", () => {
 test("a tap stays off the screen until Bench has had a full pass", () => {
   assert.equal(settled(t0, new Date(t0 + 10 * 60000).toISOString()), false);
   assert.equal(settled(t0, new Date(t0 + 20 * 60000).toISOString()), true);
+});
+
+const need = (id: string, x: object = {}) => ({ id, kind: "bench_item", title: id, context: "", since: "", due: "", group: "life", ...x });
+const ev = (id: string, days: number) => ({ id, title: id, domain: "house", due: `2026-11-${20 + days}`, days, bucket: "" });
+
+test("Today shows five and says how many more, and how many of those are due", () => {
+  const items = ["a", "b", "c", "d", "e", "f"].map((k) => need(k)).concat([need("g", { due_now: true, open_project: "Shed" }), need("u", { group: "upkeep" })]);
+  const today = { counts: { overdue: 0, upcoming: 0, active: 0 }, top: [ev("later", 4), ev("row-a", 2)], outstanding: [ev("late", -1)] };
+  const s = { today, needs: { available: true, items: items.map((c) => (c.id === "a" ? { ...c, row: "row-a" } : c)) } };
+  const p = planToday(s);
+  assert.deepEqual(p.now.map((c) => c.id), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual([p.rest.map((c) => c.id), p.projects.map((g) => g.title), p.rows.map((e) => e.id), p.upkeep.length], [["f"], ["Shed"], ["late", "later"], 1]);
+  assert.deepEqual([p.more, p.dueNow], [5, 2]);
+  const after = planToday(s, (c) => c.id === "a", (e) => e.id === "late");      // finished one: the next moves up, its row does not come back
+  assert.deepEqual([after.now.map((c) => c.id), after.rows.map((e) => e.id)], [["b", "c", "d", "e", "f"], ["later"]]);
+});
+
+test("rows due now fill free places; an old snapshot still reads", () => {
+  const today = { counts: { overdue: 1, upcoming: 0, active: 2 }, top: [ev("soon", 2)], outstanding: [ev("late", -1)] };
+  assert.deepEqual(planToday({ today, needs: { available: true, items: [need("a")] } }).nowRows.map((e) => e.id), ["late"]);
+  assert.deepEqual([planToday({ today }).nowRows.length, planToday({ today }).more], [1, 1]);
 });

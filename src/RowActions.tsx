@@ -21,7 +21,7 @@ export default function RowActions({ x, send, children }: { x: { id: string; row
       <div className="acts">
         {x.done ? <button className="primary" onClick={() => void go(rowDone(x.id))}>Done</button> : null}
         {children}
-        {pick ? <button aria-expanded={open} onClick={() => setOpen(!open)}>Later</button> : null}
+        {pick ? <button className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Later</button> : null}
       </div>
       {open && pick ? (
         <div className="acts">

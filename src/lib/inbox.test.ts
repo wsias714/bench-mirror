@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, pruneSent, queueAcceptDefault, queueAnswer, sendToInbox, sentKey } from "./inbox.ts";
+import { deskAnswers, deskDone, hsAttach, itemNote, needAct, isWaiting, lpPick, lpSubmit, pruneSent, queueAcceptDefault, queueAnswer, rowDone, rowLater, sendToInbox, sentKey } from "./inbox.ts";
 import type { Remote } from "./remote.ts";
 
 const now = new Date("2026-10-28T20:00:00Z");
@@ -47,6 +47,11 @@ test("a card note is the exact item_note payload Bench validates", () => {
   assert.deepEqual(itemNote("abcdef0123", "  Asked 3 contractors  ", now, ID),
     { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "item_note", item: "abcdef0123", text: "Asked 3 contractors" });
   assert.equal((itemNote("abcdef0123", "x".repeat(2000), now, ID) as { text: string }).text.length, 1000);
+});
+
+test("Done and Later carry the row, and Later its day", () => {
+  assert.deepEqual(rowDone("abcdef0123", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "row_done", row: "abcdef0123" });
+  assert.deepEqual(rowLater("abcdef0123", "2026-10-31", now, ID), { v: 1, id: ID, created: "2026-10-28T20:00:00.000Z", kind: "row_later", row: "abcdef0123", until: "2026-10-31" });
 });
 
 test("a checklist choice carries exactly card, action and note", () => {

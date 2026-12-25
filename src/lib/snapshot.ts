@@ -1,6 +1,8 @@
 /* The snapshot Bench writes (src/mirror.py, schema 1) and the pure helpers the UI uses.
    Kept free of browser imports so it runs under `node --test`. */
-export interface Ev { id: string; title: string; domain: string; due: string; days: number | null; bucket: string; notes?: number; noted?: string; note_list?: { at: string; by: string; text: string }[]; respaced_from?: string }
+export interface Ev { id: string; title: string; domain: string; due: string; days: number | null; bucket: string; notes?: number; noted?: string; note_list?: { at: string; by: string; text: string }[]; respaced_from?: string; /** Bench can complete it (a registry row or an Asana task). */ done?: boolean; /** The last day Later may hide it until; absent when it is due now. */ later_max?: string }
+/** A row he put off, and the day it comes back. */
+export interface PutOff { id: string; title: string; until: string; /** The Today or Week row about the same task. */ row?: string }
 export interface Card { id: string; kind: string; title: string; domain: string; outcome: string; created: string; will?: string }
 export interface Thread { title: string; project: string; status: string; needs_you: boolean }
 /** A thread the keep-moving pass started: a fixed state word and the date it was set; no thread text. */
@@ -146,6 +148,8 @@ export interface NeedCard {
   label?: string; whose?: string;
   /** The broad open project this card is a step of ("Garage remodel"); a title from Bench's fixed list (Bench 11-30). */
   open_project?: string;
+  /** The last day Later may hide it until, and the Today or Week row about the same task (Bench 2026-12-25). */
+  later_max?: string; row?: string;
 }
 /** "answer" (a TWM interview card, Bench 2026-11-20) sends the typed text as the answer, so it needs the box filled. */
 export type NeedDo = "approve" | "deny" | "answer";
@@ -156,7 +160,7 @@ export interface Decision { title: string; label: string; by: string; at: string
 /** What is about to slip (Bench loop wave L4): a fixed phrase, the item's title and its due date. Read-only. */
 export interface Ahead { why: string; title: string; when: string }
 export interface Handled { what: string; title: string; at: string; undone: boolean; id: string }
-export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; /** Kinds he switched off with "Don't show these". */ muted?: { id: string; label: string; count: number }[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; /** What stayed below Wade: one line of counts (Bench decision levels, 11-24 and 11-29). */ levels_digest?: string;
+export interface Needs { available: boolean; generated?: string; count?: number; private?: number; private_shown?: number; more?: number; unreadable?: number; items?: NeedCard[]; /** TWM's weekly-interview cards, shown on the TWM tab (Bench 2026-11-21: one TWM card in Today). */ twm_items?: NeedCard[]; by_tab?: Record<string, number>; /** Kinds he switched off with "Don't show these". */ muted?: { id: string; label: string; count: number }[]; decided?: Decision[]; handled?: Handled[]; ahead?: Ahead[]; later?: PutOff[]; /** What stayed below Wade: one line of counts (Bench decision levels, 11-24 and 11-29). */ levels_digest?: string;
   /** Cards that stay on the desktop only (NCPT patient data; Bench 2026-11-19 evening): a count, never a card. */
   desk_only?: number }
 /** His items first; the system's own upkeep collapsed below. Finished threads are not
@@ -235,6 +239,17 @@ export function needsSummary(n: Needs): string {
   return bits.join(" · ");
 }
 
+/** Everything he put off, soonest back first; a card and its row are one task. */
+export function putOff(s: Pick<Snapshot, "today" | "needs">): PutOff[] {
+  const cards = s.needs?.later ?? [], rows = new Set(cards.map((c) => c.row));
+  return [...cards, ...(s.today.later ?? []).filter((r) => !rows.has(r.id))].sort((a, b) => a.until.localeCompare(b.until));
+}
+
+/** Has Bench had a full pass since this tap? Until then what he finished or put off stays off the screen; after it, a row that is
+    still listed was refused or is waiting, so it shows again. */
+export const PASS_MS = 17 * 60000;
+export const settled = (tapped: number, generatedAt: string): boolean => Date.parse(generatedAt) > tapped + PASS_MS;
+
 /** Under Today's lists: what the phone leaves out (the rest past the cap, and private rows, never tagged). */
 export function todayMore(t: { more?: number; hidden?: number }): string {
   const n = (t.more ?? 0) + (t.hidden ?? 0);
@@ -243,7 +258,7 @@ export function todayMore(t: { more?: number; hidden?: number }): string {
 
 export interface Snapshot {
   schema: number; generated_at: string; stale_after_min: number; read_only: boolean;
-  today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number };
+  today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number; later?: PutOff[] };
   deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; state?: StateView;
   threads: { as_of: string; error: string; needs_you: number; items: Thread[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;

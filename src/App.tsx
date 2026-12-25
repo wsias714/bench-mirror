@@ -7,8 +7,8 @@ import {
 } from "./lib/dropbox.ts";
 import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
-import { agoLabel, ageMinutes, localTime, aheadLine, decisionLine, handledLine, dueLabel, needsSummary, parseSnapshot, todayMore, pill, splitNeeds, tabBadge } from "./lib/snapshot.ts";
-import type { Card, Ev, Housekeeping, Needs, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
+import { agoLabel, ageMinutes, localTime, aheadLine, decisionLine, handledLine, dueLabel, needsSummary, parseSnapshot, todayMore, pill, putOff, settled, splitNeeds, tabBadge } from "./lib/snapshot.ts";
+import type { Card, Ev, Housekeeping, Needs, PassRow, PutOff, Snapshot, Thread } from "./lib/snapshot.ts";
 import HomeschoolView from "./Homeschool.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
@@ -17,6 +17,10 @@ import NeedCardRow, { HiddenKinds } from "./NeedCard.tsx";
 import type { Sender } from "./Answer.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
+import UndoBar from "./UndoBar.tsx";
+import { taskKey } from "./RowActions.tsx";
+import { useSent } from "./Answer.tsx";
+import { rowLater, sentKey } from "./lib/inbox.ts";
 
 type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state";
 const TABS: [Tab, string][] = [["today", "Today"], ["state", "State"], ["deck", "Deck"], ["week", "Week"], ["school", "School"], ["twm", "TWM"], ["threads", "Projects"]];
@@ -30,6 +34,35 @@ const readCached = (): Snapshot | null => {
     return null;
   }
 };
+
+/** Rows and cards he finished or put off leave the screen at once; one still listed after a full Bench pass comes back. */
+function useGone(generated: string) {
+  const { at } = useSent();
+  const gone = (keys: string[]) => keys.some((k) => { const t = at(k); return t > 0 && !settled(t, generated); });
+  return {
+    row: (e: { id: string }) => gone([taskKey(e)]),
+    card: (c: { id: string; row?: string }) => gone([taskKey(c), sentKey("d", "act", c.id), sentKey("d", "mute", c.id)]),
+  };
+}
+
+/** What he put off, each with a way back. */
+function PutOffList({ list, send, can }: { list: PutOff[]; send: Sender; can: boolean }) {
+  const { waiting, mark } = useSent();
+  const [err, setErr] = useState("");
+  if (!list.length) return null;
+  const back = async (x: PutOff) => { const m = await send(rowLater(x.id, "")); if (m) setErr(m); else mark(sentKey("d", "back", x.id)); };
+  return (
+    <details className="need-upkeep">
+      <summary className="meta"><b>Put off ({list.length})</b></summary>
+      {list.map((x) => (
+        <div className="need-hidden" key={x.id}>
+          <span>{x.title} <span className="meta">until {shortDate(x.until)}</span></span>
+          {waiting(sentKey("d", "back", x.id)) ? <span className="meta">Coming back</span> : can ? <button onClick={() => void back(x)}>Show now</button> : null}
+        </div>))}
+      {err && <div className="err">{err}</div>}
+    </details>
+  );
+}
 
 function EventRow({ e, send, can }: { e: Ev; send: Sender; can: boolean }) {
   return (
@@ -131,23 +164,27 @@ const NeedsBlock = ({ n, now, go }: { n: Needs; now: number; go?: (t: Tab) => vo
 };
 
 function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t: Tab) => void }) {
+  const gone = useGone(s.generated_at);
   if (tab === "state") return <StateView s={s} now={now} />;
   if (tab === "today") {
     const c = s.today.counts;
+    const top = s.today.top.filter((e) => !gone.row(e)), rest = s.today.outstanding.filter((e) => !gone.row(e));
     return (
       <>
-        {s.needs?.available ? <NeedsBlock n={s.needs} now={now} go={go} /> : null}
+        {s.needs?.available ? <NeedsBlock n={{ ...s.needs, items: (s.needs.items ?? []).filter((x) => !gone.card(x)) }} now={now} go={go} /> : null}
         <div className="stats"><b>{c.overdue}</b> overdue · <b>{c.upcoming}</b> upcoming · {c.active} active</div>
         <h2>Top of the list</h2>
-        {s.today.top.length ? s.today.top.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text="Nothing ranked today." />}
+        {top.length ? top.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text="Nothing ranked today." />}
         <h2>Remaining (oldest first)</h2>
-        {s.today.outstanding.length ? s.today.outstanding.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text={todayMore(s.today) ? "The rest is on the desktop." : "Nothing else waiting."} />}
+        {rest.length ? rest.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />) : <Empty text={todayMore(s.today) ? "The rest is on the desktop." : "Nothing else waiting."} />}
         {todayMore(s.today) ? <div className="stats">{todayMore(s.today)}</div> : null}
+        <PutOffList list={putOff(s)} send={sendAnswer} can={isConnected()} />
       </>
     );
   }
   if (tab === "deck") return s.deck.length ? <>{s.deck.map((c) => <CardRow key={c.id} c={c} />)}</> : <Empty text="Deck is clear." />;
-  if (tab === "week") return s.week.length ? <>{s.week.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />)}</> : <Empty text="No deadlines in the next 7 days." />;
+  const week = s.week.filter((e) => !gone.row(e));
+  if (tab === "week") return week.length ? <>{week.map((e) => <EventRow key={e.id} e={e} send={sendAnswer} can={isConnected()} />)}</> : <Empty text="No deadlines in the next 7 days." />;
   if (tab === "school") return <HomeschoolView h={s.homeschool} send={sendAnswer} can={isConnected()} />;
   if (tab === "threads") {
     return (
@@ -271,6 +308,7 @@ export default function App() {
         ))}
       </nav>
       {snap ? <Body tab={tab} s={snap} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
+      <UndoBar />
       {sheet && <Settings fb={snap?.your_feedback} onClose={() => setSheet(false)} onChange={() => { setConnected(isConnected()); void load(); }}
         onForget={() => { setSnap(null); setConnected(false); setError(""); setSheet(false); }} />}
     </div>

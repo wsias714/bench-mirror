@@ -16,6 +16,8 @@ export type Payload =
   | { v: 1; id: string; kind: "twm_desk"; created: string; set: string; answers: Record<string, { choice: string; note: string }> }
   | { v: 1; id: string; kind: "item_note"; created: string; item: string; text: string }
   | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer" | "mute" | "unmute"; note: string; fp: string }
+  | { v: 1; id: string; kind: "row_done"; created: string; row: string }
+  | { v: 1; id: string; kind: "row_later"; created: string; row: string; until: string }
   | { v: 1; id: string; kind: "feedback"; created: string; app: "bench-mirror"; fkind: "bug" | "idea" | "other"; fversion: string; text: string };
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
@@ -45,6 +47,10 @@ export const itemNote = (item: string, text: string, now = new Date(), id = uuid
     with its new text instead of guessed. "mute" hides the card's whole kind and "unmute" brings a hidden kind back. Bench applies it through the same code as the desktop buttons. */
 export const needAct = (card: string, action: "approve" | "deny" | "answer" | "mute" | "unmute", note = "", fp = "", now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "need_act", card, action, note: note.trim().slice(0, 1000), fp });
+
+/** Done and Later on any task row. `row` is the opaque id of the row or card; `until` is a day, or "" to bring it back now. */
+export const rowDone = (row: string, now = new Date(), id = uuid()): Payload => ({ ...head(now, id), kind: "row_done", row });
+export const rowLater = (row: string, until: string, now = new Date(), id = uuid()): Payload => ({ ...head(now, id), kind: "row_later", row, until });
 
 export const lpPick = (lp: string, key: string, picked: boolean, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "lp_pick", lp, key, picked });

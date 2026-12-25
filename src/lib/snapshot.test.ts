@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ageMinutes, agoLabel, dueLabel, isStale, localTime, parseSnapshot, pill, stateAsOf, stateDue } from "./snapshot.ts";
+import { ageMinutes, agoLabel, dueLabel, isStale, localTime, parseSnapshot, pill, putOff, settled, stateAsOf, stateDue } from "./snapshot.ts";
 
 const base = {
   schema: 1, generated_at: "2026-10-23T12:00:00+00:00", stale_after_min: 45, read_only: true,
@@ -172,4 +172,16 @@ test("a card shows its shape; one from an older snapshot falls back to its own c
 test("only known https addresses become links", () => {
   assert.ok(phoneLink("https://app.asana.com/0/0/1/f") && phoneLink("https://claude.ai/code/session_x"));
   for (const u of ["http://claude.ai/code/x", "https://claude.ai.evil.example/code/x", "javascript:alert(1)", "/local"]) assert.ok(!phoneLink(u), u);
+});
+
+test("what he put off lists a card and its row once, soonest first", () => {
+  const s = { today: { counts: { overdue: 0, upcoming: 0, active: 0 }, top: [], outstanding: [], later: [{ id: "r1", title: "Row", until: "2026-10-30" }, { id: "r2", title: "Same", until: "2026-10-29" }] },
+    needs: { available: true, later: [{ id: "c2", row: "r2", title: "Same", until: "2026-10-29" }] } };
+  assert.deepEqual(putOff(s).map((x) => x.id), ["c2", "r1"]);
+  assert.deepEqual(putOff({ today: { ...s.today, later: undefined } }), []);
+});
+
+test("a tap stays off the screen until Bench has had a full pass", () => {
+  assert.equal(settled(t0, new Date(t0 + 10 * 60000).toISOString()), false);
+  assert.equal(settled(t0, new Date(t0 + 20 * 60000).toISOString()), true);
 });

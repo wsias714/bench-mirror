@@ -4,6 +4,7 @@ import { cardFace, phoneLink } from "./lib/snapshot.ts";
 import type { NeedCard, NeedDo } from "./lib/snapshot.ts";
 import { useDraft, useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
+import RowActions, { taskKey } from "./RowActions.tsx";
 
 const SENT = "Sent. Bench applies it within 15 minutes.";
 
@@ -18,13 +19,13 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const { waiting, mark } = useSent();
+  const { waiting, at, mark } = useSent();
   const actKey = sentKey("d", "act", c.id), noteKey = sentKey("d", "note", c.id), muteKey = sentKey("d", "mute", c.id);
   const post = async (p: Parameters<Sender>[0], key: string, keep = false) => {
     setBusy(true); setErr("");
     const m = await send(p);
     setBusy(false);
-    if (m) setErr(m); else { mark(key); if (!keep) { clear(); setOpen(false); } }
+    if (m) setErr(m); else { mark(key); if (p.kind === "need_act" && p.action === "approve" && c.row) mark(taskKey(c)); if (!keep) { clear(); setOpen(false); } }
   };
   // Typed words are the answer: while there are any, Accept lean is off, so it can't go out in their place.
   const words = typed && !!note.trim();
@@ -32,7 +33,7 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
   const links = (c.links ?? []).filter((l) => phoneLink(l.url));
   const top = acts.length < 2 ? links.slice(0, 1) : [];    // the thing to open sits beside the button when there is room
   const rest = links.filter((l) => !top.includes(l));
-  const done = waiting(actKey) || waiting(muteKey);
+  const done = [actKey, muteKey, taskKey(c)].some((k) => waiting(k) && !(c.last_try && Date.parse(c.last_try.at) + 60000 > at(k)));
   const more = !!(f.facts.length || c.doc || rest.length || f.text || c.withheld || c.mute);
   return (
     <div className={`card need${c.private ? " private" : ""}`}>
@@ -46,7 +47,7 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
         <>
           {typed && can ? <textarea className="ans" rows={3} maxLength={1000} value={note} onChange={(ev) => setNote(ev.target.value)} aria-label="Your answer"
             placeholder="Your answer" /> : null}
-          <div className="row">
+          <RowActions x={{ id: c.id, row: c.row, later_max: can ? c.later_max : undefined }} send={send}>
             {can ? acts.map((a) => (
               <button key={a.do} className={a.do === (words ? "answer" : "approve") ? "primary" : ""} disabled={busy || (a.do === "answer" ? !words : words)} onClick={() => act(a.do)}>{a.label}</button>
             )) : null}
@@ -54,7 +55,7 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
             {c.kind === "lp_review" && go ? <button className="primary" onClick={() => go("school")}>Open School</button> : null}
             {top.map((l) => <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
             {can && !typed && !open ? <button disabled={busy} onClick={() => setOpen(true)}>Comment</button> : null}
-          </div>
+          </RowActions>
           {open ? (
             <>
               <textarea className="ans" rows={3} maxLength={1000} value={note} onChange={(ev) => setNote(ev.target.value)} aria-label="Comment" placeholder="Anything to add, fix or start" autoFocus />

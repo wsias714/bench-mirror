@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { deskAnswers, isWaiting, pruneSent, queueAcceptDefault, queueAnswer, sentKey } from "./lib/inbox.ts";
 import type { Payload, Sent } from "./lib/inbox.ts";
+import { outbox } from "./lib/sendAnswer.ts";
 import type { Desk, Twm } from "./lib/snapshot.ts";
 
 /** Send one payload; resolves to "" on success or a readable message. */
@@ -12,12 +13,27 @@ const loadSent = (): Sent => {
 };
 const saveSent = (s: Sent) => { try { localStorage.setItem(SENT_KEY, JSON.stringify(s)); } catch { /* per-viewer convenience only */ } };
 
-/** Answers sent from this phone and not yet seen in a snapshot. */
+// An undone tap: its marks come off and its text comes back before any card looks again (this runs first).
+outbox.subscribe((h) => {
+  if (!h) return;
+  saveSent(Object.fromEntries(Object.entries(loadSent()).filter(([k]) => !h.marks.includes(k))));
+  try { h.drafts.forEach(([k, raw]) => localStorage.setItem(k, raw)); } catch { /* ignore */ }
+});
+
+/** Answers sent from this phone and not yet seen in a snapshot. One Undo brings each card back as it was. */
 export function useSent() {
   const [sent, setSent] = useState<Sent>(loadSent);
+  useEffect(() => {
+    const off = outbox.subscribe((h) => setSent((s) => ({ ...Object.fromEntries(Object.entries(s).filter(([k]) => !h?.marks.includes(k))), ...loadSent() })));
+    return () => { off(); };
+  }, []);
   // Every card holds its own copy, so add to what is stored or one card's save drops another's mark.
-  const mark = (key: string) => setSent((s) => { const n = { ...s, ...loadSent(), [key]: Date.now() }; saveSent(n); return n; });
-  return { waiting: (key: string) => isWaiting(sent, key), mark };
+  const mark = (key: string) => {
+    const n = { ...loadSent(), [key]: Date.now() };
+    saveSent(n); outbox.noteMark(key);
+    setSent((s) => ({ ...s, ...n }));
+  };
+  return { waiting: (key: string) => isWaiting(sent, key), at: (key: string) => (isWaiting(sent, key) ? sent[key] : 0), mark };
 }
 
 /** useState that keeps its value in localStorage per entry, so a half-typed answer survives leaving the app.
@@ -28,7 +44,11 @@ export function useDraft<T>(key: string, empty: T): [T, (v: T) => void, () => vo
   const [v, setV] = useState<T>(read);
   useEffect(() => { setV(read()); }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (n: T) => { setV(n); try { if (JSON.stringify(n) === JSON.stringify(empty)) localStorage.removeItem(full); else localStorage.setItem(full, JSON.stringify(n)); } catch { /* ignore */ } };
-  const clear = () => { setV(empty); try { localStorage.removeItem(full); } catch { /* ignore */ } };
+  useEffect(() => {
+    const off = outbox.subscribe((h) => { if (h?.drafts.some(([k]) => k === full)) setV(read()); });
+    return () => { off(); };
+  }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clear = () => { try { if (full) outbox.noteDraft(full, localStorage.getItem(full)); } catch { /* ignore */ } setV(empty); try { localStorage.removeItem(full); } catch { /* ignore */ } };
   return [v, set, clear];
 }
 

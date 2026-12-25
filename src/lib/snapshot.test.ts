@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ageMinutes, agoLabel, dueLabel, isStale, localTime, parseSnapshot, pill, putOff, settled, stateAsOf, stateDue } from "./snapshot.ts";
+import { ageMinutes, agoLabel, dayLabel, dueLabel, isStale, localTime, parseSnapshot, pill, putOff, settled, stateAsOf, stateDue, twmDocs } from "./snapshot.ts";
+import type { DeskAction } from "./snapshot.ts";
 
 const base = {
   schema: 1, generated_at: "2026-10-23T12:00:00+00:00", stale_after_min: 45, read_only: true,
@@ -187,4 +188,15 @@ test("rows due now fill free places; an old snapshot still reads", () => {
   const today = { counts: { overdue: 1, upcoming: 0, active: 2 }, top: [ev("soon", 2)], outstanding: [ev("late", -1)] };
   assert.deepEqual(planToday({ today, needs: { available: true, items: [need("a")] } }).nowRows.map((e) => e.id), ["late"]);
   assert.deepEqual([planToday({ today }).nowRows.length, planToday({ today }).more], [1, 1]);
+});
+
+test("documents: the list Bench sends, or an older snapshot's desk PDFs", () => {
+  const act = (id: string, kind: string, pdf: boolean) => ({ id, kind, pdf, title: `Doc ${id} (PDF)` }) as unknown as DeskAction;
+  const actions = { available: true, items: [act("a", "pdf", true), act("b", "pdf", false), act("c", "task", false)] };
+  assert.deepEqual(twmDocs({ actions }).map((d) => [d.id, d.title]), [["a", "Doc a"]]);
+  const items = [{ id: "z", title: "Plan", date: "2026-12-24", group: "COO", size: 1 }];
+  assert.deepEqual(twmDocs({ actions, documents: { available: true, items } }), items);
+  assert.equal(twmDocs({}).length, 0);
+  assert.equal(dayLabel("2026-12-24"), "Dec 24");
+  assert.equal(dayLabel("Fri 23:00"), "");
 });

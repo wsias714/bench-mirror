@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "dropbox": "^10.47.0",
+    "pdfjs-dist": "^5.7.284",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

@@ -47,8 +47,22 @@ export interface Feedback { id: string; file: string; where: string; item: strin
 export interface Surfaces { available: boolean; night?: string; ok?: boolean; surfaces?: { surface: string; ok: boolean; why: string }[] }
 export interface DeskAction { id: string; kind: "decision" | "checkin" | "pdf" | "link" | "task"; title: string; context?: string; action: string; due: string; qid: string; set: string; status: string; waiting_days: number; nudge: boolean; pdf: boolean; /** Asks for a choice: a bare Done is refused. */ pick?: boolean }
 export interface DeskActions { available: boolean; generated?: string; waiting?: number; hidden_private?: number; items?: DeskAction[] }
+/** A TWM PDF whose copy sits in the app folder's desk/ (Bench 2026-12-25). No file name or path. */
+export interface TwmDoc { id: string; title: string; date: string; group: string; size: number }
+export interface TwmDocs { available: boolean; items?: TwmDoc[]; held?: { title: string; why: string }[] }
+/** The Documents list, newest first. A snapshot from before 2026-12-25 has only the desk list's PDFs. */
+export function twmDocs(t: Pick<Twm, "documents" | "actions">): TwmDoc[] {
+  if (t.documents?.available) return t.documents.items ?? [];
+  return (t.actions?.items ?? []).filter((a) => a.kind === "pdf" && a.pdf)
+    .map((a) => ({ id: a.id, title: a.title.replace(/\s*\(PDF\)$/, ""), date: "", group: "", size: 0 }));
+}
+/** "Dec 24" for an ISO date; "" when there is none. */
+export function dayLabel(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
 export interface Twm {
-  actions?: DeskActions;
+  actions?: DeskActions; documents?: TwmDocs;
   board?: Board; feedback?: Feedback[]; surfaces?: Surfaces;
   available: boolean; as_of?: string; running?: boolean; paused?: boolean;
   failures?: { consecutive: number | null; stop_after: number | null }; builds?: boolean; model?: string;

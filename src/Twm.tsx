@@ -1,10 +1,14 @@
-import type { ReactNode } from "react";
 import Comment, { FEEDBACK_FILES, FeedbackCtx } from "./Comment.tsx";
 import TwmBoard from "./TwmBoard.tsx";
 import OnYourDesk from "./OnYourDesk.tsx";
-import { DeskCard, QueueCard } from "./Answer.tsx";
+import Documents from "./Documents.tsx";
+import Fold from "./Fold.tsx";
+import NeedCardRow from "./NeedCard.tsx";
+import { QueueCard, useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
-import type { Delivery, DeliveryRow, TlBullet, Timeline12, Twm } from "./lib/snapshot.ts";
+import { sentKey } from "./lib/inbox.ts";
+import { dayLabel } from "./lib/snapshot.ts";
+import type { Delivery, DeliveryRow, NeedCard, TlBullet, Timeline12, Twm } from "./lib/snapshot.ts";
 
 const when = (ts: string) => {
   const d = new Date(ts.includes("Z") || /[+-]\d\d:\d\d$/.test(ts) ? ts : `${ts}Z`.replace("ZZ", "Z"));
@@ -34,7 +38,6 @@ function DeliveryView({ d }: { d?: Delivery }) {
   if (!d?.available) return null;
   return (
     <>
-      <h2>Delivery plan</h2>
       {d.updated && <div className="meta">{d.updated}</div>}
       {d.out_of_date && <div className="card need"><b>Out of date:</b> {d.out_of_date}</div>}
       {d.summary && <p>{d.summary}</p>}
@@ -76,7 +79,7 @@ function TimelineView({ t }: { t?: Timeline12 }) {
   const cur = sprints[t.current ?? 0];
   return (
     <>
-      <h2>12-month timeline</h2>
+      <div className="eyebrow">12-month timeline</div>
       <div className="meta"><span className={`chip ${t.status === "PROPOSED" ? "warn" : "ok"}`}>{t.status || "status unknown"}</span> {t.status_note}</div>
       {t.goal?.map((g, i) => <p key={i}>{g}</p>)}
       {cur && <><div className="eyebrow">Current sprint · {cur.title}</div>{sprint(cur)}</>}
@@ -95,90 +98,88 @@ function TimelineView({ t }: { t?: Timeline12 }) {
   );
 }
 
-/** The desktop TWM tab, phone-sized: what ran overnight, what moved, what is waiting, the plan, and build health. */
-export default function TwmView({ t, send, can, needs }: { t: Twm; send: Sender; can: boolean; needs?: ReactNode[] }) {
+/** The TWM tab: what needs him, the open questions, every document, then everything else under Status. */
+export default function TwmView({ t, send, can, needs, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
+  const { waiting } = useSent();
   if (!t.available) return <div className="empty">TWM data isn't available.</div>;
-  const lr = t.last_run, f = t.failures, h = t.health, d = t.digest;
+  const f = t.failures, h = t.health, d = t.digest, lr = t.last_run;
+  const bad = ["failed", "stopped", "missed"].includes(t.night?.level ?? "");
+  const queue = t.decisions_waiting ?? [], council = t.decisions_council ?? [];
+  const sent = (c: NeedCard) => waiting(sentKey("d", "act", c.id));
+  const left = needs.filter((c) => !sent(c)).length + queue.filter((q) => !q.answer && !waiting(sentKey("q", q.id))).length + council.length;
   return (
-    <>
-      <FeedbackCtx.Provider value={{ items: t.feedback ?? [], send, can }}>
-      {t.night?.line && (
-        <div className="card">
-          <div className="t">TWM last night</div>
-          <div className={["failed", "stopped", "missed"].includes(t.night.level) ? "meta bad" : "meta"}>{t.night.line}</div>
-        </div>
-      )}
-      {needs?.length ? <><h2>Weekly interview ({needs.length})</h2>{needs}</> : null}
-      <OnYourDesk d={t.actions} send={send} can={can} desk={t.desk} />
-      <TwmBoard b={t.board} surfaces={t.surfaces} />
-      <div className="card">
-        <div className="t">Weekly report: {t.weekly_verdict || "none in the latest digest"}</div>
-        <div className="grid3">
-          <div><b>{t.running ? "Running" : t.paused ? "Paused" : "Idle"}</b><span>state</span></div>
-          <div><b>{t.next_run ? t.next_run.replace(/^\w+ \d{4}-/, "").replace(/ P[DS]T/, "").replace(/:00$/, "") : "?"}</b><span>next run</span></div>
-          <div><b>{f?.consecutive ?? "?"} / {f?.stop_after ?? "?"}</b><span>failures / stop</span></div>
-        </div>
-        {lr && <div className="meta">Last run {when(lr.ts)}: <span className={lr.ok ? "ok" : "bad"}>{lr.ok ? "ok" : "failed"}</span>{lr.moved != null ? `, ${lr.moved} moved` : ""}{lr.ended ? ` · ${lr.ended}` : ""}</div>}
-        {t.paused && <div className="meta bad">Kill switch is on.</div>}
-      </div>
+    <FeedbackCtx.Provider value={{ items: t.feedback ?? [], send, can }}>
+      {bad && <p className="err">{t.night?.line}</p>}
+      {t.paused && !bad && <p className="err">TWM is paused (kill switch on).</p>}
+      <OnYourDesk t={t} send={send} can={can} />
 
-      <DeliveryView d={t.delivery} />
-      <TimelineView t={t.timeline} />
-      </FeedbackCtx.Provider>
-
-      <h2>What it did {d?.title ? `· ${d.title.replace(/^TWM digest\s*/i, "")}` : ""}</h2>
-      {d?.notices?.map((n, i) => <p key={i} className="bad"><b>{n}</b></p>)}
-      <div className="card">
-        {d?.by_role && Object.keys(d.by_role).length
-          ? Object.entries(d.by_role).map(([role, rows]) => <div key={role}>{role !== "OTHER" && <div className="eyebrow">{role}</div>}<List items={rows} /></div>)
-          : <List items={d?.moved} />}
-        {!d?.moved?.length && !Object.keys(d?.by_role ?? {}).length && <div className="meta">Nothing moved.</div>}
-        {d?.next?.length ? <><div className="eyebrow">Next</div><List items={d.next} /></> : null}
-        {d?.health && <div className="meta"><b>Health:</b> {d.health}</div>}
-      </div>
-
-      {t.desk?.available && !t.actions?.items?.some((a) => a.kind === "checkin" && a.set === t.desk?.id) && <DeskCard d={t.desk} send={send} can={can} />}
-
-      <h2>Decisions waiting on you</h2>
-      {t.decisions_waiting?.map((q) => <QueueCard key={q.id} q={q} send={send} can={can} />)}
-      {t.decisions_council?.map((q, i) => <div className="card" key={i}><div className="meta">{q}</div></div>)}
-      {!t.decisions_waiting?.length && !t.decisions_council?.length && <div className="empty">Nothing waiting on you.</div>}
-      {t.decisions_recent?.length ? <details className="more"><summary>Recently settled ({t.decisions_recent.length})</summary>
-        {t.decisions_recent.slice().reverse().map((q) => (
-          <div className="card" key={q.id}>
-            <div className="t">{q.id} · {q.status}</div>
-            <div className="meta">{q.q}</div>
-            {q.body?.length ? <div className="meta">{q.body.map((b, i) => <div key={i}>{b}</div>)}</div> : null}
-            {q.answer ? <div className="meta"><b>Your answer:</b> {q.answer}</div> : null}
-            {q.meaning ? <div className="meta"><i>{q.meaning}</i></div> : null}
-          </div>))}</details> : null}
-
-      {t.plan && <>
-        <h2>The plan {t.plan.updated ? `· ${t.plan.updated}` : ""}</h2>
-        <div className="card">
-          {t.plan.goal && <div>{t.plan.goal}</div>}
-          <div className="eyebrow">Where things stand</div>
-          <List items={t.plan.standing} />
-        </div></>}
-
-      {t.history?.length ? <>
-        <h2>Overnight runs</h2>
-        {t.history.map((r) => (
-          <div className="card" key={r.ts}>
-            <div className="t">{when(r.ts)} <span className={r.ok ? "ok" : "bad"}>{r.ok ? "ok" : "failed"}</span></div>
-            <div className="meta">{r.plan_only ? "plan only" : "full cycle"} · {r.moved ?? "?"} moved{r.mins != null ? ` · ${r.mins} min` : ""}{r.calls != null ? ` · ${r.calls} calls` : ""}{r.cost != null ? ` · $${r.cost.toFixed(2)} compute` : ""}</div>
-            {r.ended && <div className="meta">{r.ended}</div>}
-          </div>))}</> : null}
-
-      {h && Object.keys(h).length ? <>
-        <h2>Build health</h2>
-        <div className="card">
-          <div className="t"><span className={h.green ? "ok" : "bad"}>{h.green ? "Gate green" : `Gate red${h.first_failure ? ` (${h.first_failure})` : ""}`}</span> · {h.tier} · {h.head}</div>
-          <div className="meta">Phase {h.phase.current ?? "?"} of {h.phase.total ?? "?"}{h.phase.title ? ` — ${h.phase.title}` : ""}</div>
-          <div className="meta">{h.probes_total != null ? `${h.probes_total - h.probes_red}/${h.probes_total} probes green` : ""}{h.pivots ? ` · ${h.pivots} open pivot` : ""} · gate run {h.at.replace("T", " ")}</div>
-          {h.checks.length > 0 && <div className="checks">{h.checks.map((c) => <span key={c.id} className={`chip ${c.status === "pass" ? "ok" : c.status === "skip" ? "" : "bad"}`}>{c.id}</span>)}</div>}
-          {h.unmerged.length > 0 && <><div className="eyebrow">Branches awaiting review</div>{h.unmerged.map((b, i) => <div className="meta" key={i}>◆ {b.headline} · {b.date}</div>)}</>}
+      {needs.length + queue.length + council.length ? <>
+        <h2>Open questions ({left})</h2>
+        <div className="folds">
+          {queue.map((q) => (
+            <Fold key={q.id} title={q.q} right={q.answer || waiting(sentKey("q", q.id)) ? "sent" : dayLabel(q.due) || q.due}>
+              <QueueCard q={q} send={send} can={can} />
+              <Comment file={FEEDBACK_FILES.delivery} where="On your desk" item={t.actions?.items?.find((a) => a.qid === q.id)?.title ?? q.q} />
+            </Fold>))}
+          {needs.map((c) => <Fold key={c.id} title={c.title} right={sent(c) ? "sent" : ""}><NeedCardRow c={c} now={now} send={send} can={can} /></Fold>)}
+          {council.map((q, i) => <div className="fold-line" key={i}>{q}</div>)}
         </div></> : null}
-    </>
+
+      <Documents t={t} send={send} can={can} />
+
+      <h2>Status</h2>
+      <div className="folds">
+        <Fold title={(!bad && t.night?.line) || "Last night"} right={t.running ? "running" : ""}>
+          <div className="card">
+            <div className="t">Weekly report: {t.weekly_verdict || "none in the latest digest"}</div>
+            <div className="meta">Next run {t.next_run ? t.next_run.replace(/^\w+ \d{4}-/, "").replace(/ P[DS]T/, "").replace(/:00$/, "") : "?"} · {f?.consecutive ?? "?"} of {f?.stop_after ?? "?"} failures before it stops</div>
+            {lr && <div className="meta">Last run {when(lr.ts)}: <span className={lr.ok ? "ok" : "bad"}>{lr.ok ? "ok" : "failed"}</span>{lr.moved != null ? `, ${lr.moved} moved` : ""}{lr.ended ? ` · ${lr.ended}` : ""}</div>}
+          </div>
+          {d?.notices?.map((n, i) => <p key={i} className="bad"><b>{n}</b></p>)}
+          <div className="card">
+            {d?.by_role && Object.keys(d.by_role).length
+              ? Object.entries(d.by_role).map(([role, rows]) => <div key={role}>{role !== "OTHER" && <div className="eyebrow">{role}</div>}<List items={rows} /></div>)
+              : <List items={d?.moved} />}
+            {!d?.moved?.length && !Object.keys(d?.by_role ?? {}).length && <div className="meta">Nothing moved.</div>}
+            {d?.next?.length ? <><div className="eyebrow">Next</div><List items={d.next} /></> : null}
+            {d?.health && <div className="meta"><b>Health:</b> {d.health}</div>}
+          </div>
+          {t.history?.length ? <><div className="eyebrow">Overnight runs</div>
+            {t.history.map((r) => (
+              <div className="card" key={r.ts}>
+                <div className="t">{when(r.ts)} <span className={r.ok ? "ok" : "bad"}>{r.ok ? "ok" : "failed"}</span></div>
+                <div className="meta">{r.plan_only ? "plan only" : "full cycle"} · {r.moved ?? "?"} moved{r.mins != null ? ` · ${r.mins} min` : ""}{r.calls != null ? ` · ${r.calls} calls` : ""}{r.cost != null ? ` · $${r.cost.toFixed(2)} compute` : ""}</div>
+                {r.ended && <div className="meta">{r.ended}</div>}
+              </div>))}</> : null}
+        </Fold>
+        <Fold title="Plan and timeline">
+          <TwmBoard b={t.board} surfaces={t.surfaces} />
+          {t.plan && <div className="card">
+            {t.plan.goal && <div>{t.plan.goal}</div>}
+            <div className="eyebrow">Where things stand {t.plan.updated ? `· ${t.plan.updated}` : ""}</div>
+            <List items={t.plan.standing} />
+          </div>}
+          <TimelineView t={t.timeline} />
+        </Fold>
+        {t.delivery?.available && <Fold title="Delivery plan"><DeliveryView d={t.delivery} /></Fold>}
+        {t.decisions_recent?.length ? <Fold title="Recently settled" right={String(t.decisions_recent.length)}>
+          {t.decisions_recent.slice().reverse().map((q) => (
+            <div className="card" key={q.id}>
+              <div className="t">{q.id} · {q.status}</div>
+              <div className="meta">{q.q}</div>
+              {q.body?.length ? <div className="meta">{q.body.map((b, i) => <div key={i}>{b}</div>)}</div> : null}
+              {q.answer ? <div className="meta"><b>Your answer:</b> {q.answer}</div> : null}
+              {q.meaning ? <div className="meta"><i>{q.meaning}</i></div> : null}
+            </div>))}</Fold> : null}
+        {h && Object.keys(h).length ? <Fold title="Build health" right={h.green ? "green" : "red"}>
+          <div className="card">
+            <div className="t"><span className={h.green ? "ok" : "bad"}>{h.green ? "Gate green" : `Gate red${h.first_failure ? ` (${h.first_failure})` : ""}`}</span> · {h.tier} · {h.head}</div>
+            <div className="meta">Phase {h.phase.current ?? "?"} of {h.phase.total ?? "?"}{h.phase.title ? ` — ${h.phase.title}` : ""}</div>
+            <div className="meta">{h.probes_total != null ? `${h.probes_total - h.probes_red}/${h.probes_total} probes green` : ""}{h.pivots ? ` · ${h.pivots} open pivot` : ""} · gate run {h.at.replace("T", " ")}</div>
+            {h.checks.length > 0 && <div className="checks">{h.checks.map((c) => <span key={c.id} className={`chip ${c.status === "pass" ? "ok" : c.status === "skip" ? "" : "bad"}`}>{c.id}</span>)}</div>}
+            {h.unmerged.length > 0 && <><div className="eyebrow">Branches awaiting review</div>{h.unmerged.map((b, i) => <div className="meta" key={i}>◆ {b.headline} · {b.date}</div>)}</>}
+          </div></Fold> : null}
+      </div>
+    </FeedbackCtx.Provider>
   );
 }

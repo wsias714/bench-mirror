@@ -12,7 +12,6 @@ import type { Card, Housekeeping, PassRow, Snapshot, Thread } from "./lib/snapsh
 import HomeschoolView from "./Homeschool.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
-import NeedCardRow from "./NeedCard.tsx";
 import TodayView, { Empty, WeekView, shortDate } from "./Today.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
@@ -96,8 +95,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
       </>
     );
   }
-  return <TwmView t={s.twm} send={sendAnswer} can={isConnected()}
-    needs={(s.needs?.twm_items ?? []).map((c) => <NeedCardRow key={c.id} c={c} now={now} send={sendAnswer} can={isConnected()} go={go} />)} />;
+  return <TwmView t={s.twm} send={sendAnswer} can={isConnected()} needs={s.needs?.twm_items ?? []} now={now} />;
 }
 
 const needsOf = (s: Snapshot | null): number | null => (s?.needs?.available ? s.needs.count ?? 0 : null);

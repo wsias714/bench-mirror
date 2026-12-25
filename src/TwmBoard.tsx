@@ -73,7 +73,7 @@ export default function TwmBoard({ b, surfaces }: { b?: Board; surfaces?: Surfac
           {stale.length > 0 && <div className="meta warn">⚠ {stale.length} out of date: {stale.map((x) => `${x.surface}${x.why ? ` (${x.why})` : ""}`).join("; ")}</div>}
           <div className="nights">{hl.days.map((d) => <span key={d.date} className={`night n-${d.state}`} title={`${d.date} ${d.state}`} />)}</div></div>
       </div>
-      <h2>Plan on one line</h2>
+      <div className="eyebrow">Plan on one line</div>
       <div className="meta">Sprints, then months, then quarters. Swipe sideways; tap a block. ◆ milestone, ✋ only you.</div>
       <div className="gscroll"><div className="gantt" style={{ width: g.total, height: H }}>
         {g.segs.map((s, i) => <div key={i} className="sh" style={{ left: s.x, width: s.w }}>{s.label}</div>)}

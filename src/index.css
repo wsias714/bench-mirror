@@ -123,8 +123,36 @@ button.wide { width: 100%; margin-top: 8px; text-align: center; }
 .asof { margin: 10px 0; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--line); font-weight: 600; font-size: 17px; }
 .asof.warn { border-color: var(--warn); background: var(--need); color: var(--bad); }
 
-.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; background: #fff; }
-.wide-link { display: block; min-height: 44px; line-height: 44px; text-align: center; }
+/* One-line rows that open in place, and the Documents list */
+.folds { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: 8px; }
+.folds > * + * { border-top: 1px solid var(--line); }
+.fold > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "▾"; color: var(--muted); flex: none; } .fold[open] > summary::after { content: "▴"; }
+.fold-t { flex: 1; min-width: 0; font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.fold[open] > summary .fold-t { display: block; font-weight: 600; }
+.fold-r { flex: none; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.fold-b { padding: 0 14px 12px; } .fold-b > .card:not(:first-child) { margin-top: 8px; }
+.fold-b > .card:only-child, .fold-b > .card.need { border: 0; background: none; padding: 0; margin: 0; }
+.fold-b > .card.need > .t { display: none; } /* the row already shows the question */
+.fold-b > .fb:last-child { margin-top: 8px; }
+.fold-line { padding: 12px 14px; font-size: 15px; }
+.doc { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 6px 14px 6px 10px; border: 0; border-radius: 0; background: none; text-align: left; }
+.doc-t { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; } .doc-dot.on { background: var(--warn); }
+.doc-more { justify-content: center; color: var(--accent); font-size: 15px; }
+
+/* The document reader (pdf.js) */
+html.reading, html.reading body { overflow: hidden; }
+html.reading .undo { z-index: 45; } /* a tap in the reader can be taken back there */
+.reader { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); }
+.reader-top { display: flex; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; border-bottom: 1px solid var(--line); background: var(--card); }
+.reader-top button { padding: 0; width: 44px; flex: none; font-size: 20px; }
+.reader-t { flex: 1; min-width: 0; line-height: 1.25; } .reader-t b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .reader-t span { font-size: 13px; color: var(--muted); }
+.reader-scroll { flex: 1; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; }
+.reader-page { background: #fff; margin: 0 0 8px; } .reader-page canvas { display: block; width: 100%; height: 100%; }
+.reader-end { position: sticky; left: 0; width: 100vw; max-width: 100%; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); }
+.reader-msg { padding: 24px 16px; }
 
 /* Needs you (Bench 2026-12-24): area and status, title, what it does, what follows, buttons, then Details */
 .need-area { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-size: 13px; color: var(--muted); margin-bottom: 3px; }

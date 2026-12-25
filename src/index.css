@@ -8,9 +8,8 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
-.app { max-width: 640px; margin: 0 auto; padding: calc(4px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+.app { max-width: 640px; margin: 0 auto; padding: calc(4px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom)); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-.top-r { display: flex; gap: 8px; align-items: center; }
 h1 { font: 700 22px/1.1 Georgia, serif; margin: 0; color: var(--navy); }
 h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
 .sub, .note, .meta { color: var(--muted); font-size: 14px; }
@@ -23,11 +22,11 @@ input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 
 .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 0; background: none; padding: 0 4px; white-space: nowrap; color: var(--muted); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .pill.ok .dot { background: var(--ok); } .pill.stale .dot, .pill.offline .dot, .pill.syncing .dot { background: var(--warn); } .pill.error .dot { background: var(--bad); }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }  /* 7 tabs wrap to two rows instead of clipping */
-.tabs { gap: 4px; margin-left: -4px; margin-right: -4px; }
-.tabs button { flex: 1 1 22%; padding: 0 7px; font-size: 13.5px; white-space: nowrap; }
-.tabs sup { font-size: 10px; margin-left: 2px; color: var(--warn); font-weight: 700; }
-.tabs button.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: 0 6px env(safe-area-inset-bottom); }
+.tabs button { flex: 1 1 0; max-width: 128px; min-height: 54px; padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 14px; white-space: nowrap; border-top: 3px solid transparent; }
+.tabs sup { font-size: 11px; margin-left: 2px; color: var(--warn); font-weight: 700; }
+.tabs button.on { color: var(--navy); font-weight: 700; border-top-color: var(--navy); }
+.morelist { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .morelist button { text-align: left; min-height: 54px; font-size: 16px; } .morelist sup { margin-left: 4px; color: var(--warn); font-weight: 700; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 6px; margin: 0 0 8px; overflow-wrap: anywhere; }
 .card.need { border-left: 5px solid var(--warn); background: var(--need); }
 .t { font-weight: 600; }
@@ -157,7 +156,7 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .pickday input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* What was just tapped, while it can still be taken back */
-.undo { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 15; max-width: 616px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--navy); color: var(--bg); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+.undo { position: fixed; left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 15; max-width: 616px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--navy); color: var(--bg); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
 .undo span { flex: 1 1 auto; min-width: 0; font-size: 15px; } .undo button { background: transparent; border-color: currentColor; color: inherit; font-weight: 700; }
 .bad-undo { background: var(--bad); }
 

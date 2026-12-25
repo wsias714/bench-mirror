@@ -8,7 +8,7 @@ The Money app is maintained separately at [wsias714.github.io/money](https://wsi
 
 - Develop: `npm ci`, `npm run dev`. Before every commit: `npm run check` (tests, typecheck, build).
 - File layout and schema: [docs/capture-and-sync.md](docs/capture-and-sync.md).
-- Sign-in: open the page, tap the gear, paste the Dropbox app key if it isn't built in, tap Connect Dropbox, approve. If Dropbox doesn't return to the app, use "Get a code".
+- Sign-in: open the page, tap More, then Settings, paste the Dropbox app key if it isn't built in, tap Connect Dropbox, approve. If Dropbox doesn't return to the app, use "Get a code".
 - Sign out: Settings, "Sign out / forget this device". It revokes the Dropbox token and erases the cached snapshot, tokens, app key and service worker from the device.
 
 ## Page hardening

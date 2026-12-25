@@ -18,8 +18,11 @@ import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 import UndoBar from "./UndoBar.tsx";
 
-type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state";
-const TABS: [Tab, string][] = [["today", "Today"], ["state", "State"], ["deck", "Deck"], ["week", "Week"], ["school", "School"], ["twm", "TWM"], ["threads", "Projects"]];
+type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state" | "more";
+/** The bar at the bottom (Wade 12-25). What he opens less often is one tap further, under More. */
+const BAR: [Tab, string][] = [["today", "Today"], ["week", "Week"], ["twm", "TWM"], ["school", "School"], ["more", "More"]];
+const UNDER_MORE: [Tab, string][] = [["state", "State"], ["threads", "Projects"], ["deck", "Deck"]];
+const TABS = [...BAR, ...UNDER_MORE];
 
 const readCached = (): Snapshot | null => {
   const t = loadCached();
@@ -175,29 +178,39 @@ export default function App() {
   }, [load]);
 
   const p = pill({ connected, loading, error, snap, fromCache }, now);
-  const pick = (t: Tab) => { picked.current = true; setTab(t); try { localStorage.setItem("bm-tab", t); } catch { /* ignore */ } };
+  const pick = (t: Tab) => { picked.current = true; setTab(t); window.scrollTo(0, 0); try { localStorage.setItem("bm-tab", t); } catch { /* ignore */ } };
 
   return (
     <div className="app">
       <div className="top">
         <h1>{TABS.find(([k]) => k === tab)?.[1]}</h1>
-        <div className="top-r">
-          <button className={`pill ${p.kind}`} onClick={() => (connected ? void load() : setSheet(true))} aria-label={`Refresh. ${p.text}`}><span className="dot" />{p.text}</button>
-          <button onClick={() => setSheet(true)} aria-label="Settings">⚙</button>
-        </div>
+        <button className={`pill ${p.kind}`} onClick={() => (connected ? void load() : setSheet(true))} aria-label={`Refresh. ${p.text}`}><span className="dot" />{p.text}</button>
       </div>
       {error && connected && <p className="err">{error}</p>}
-      <nav className="tabs" role="tablist">
-        {TABS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => pick(k)}>
-            {label}{tabBadge(snap, k) ? <sup>{tabBadge(snap, k)}</sup> : null}
-          </button>
-        ))}
+      <nav className="tabs" aria-label="Screens">
+        {BAR.map(([k, label]) => {
+          const on = tab === k || (k === "more" && under(tab)), n = k === "more" ? UNDER_MORE.reduce((a, [u]) => a + tabBadge(snap, u), 0) : tabBadge(snap, k);
+          return <button key={k} aria-current={on ? "page" : undefined} className={on ? "on" : ""} onClick={() => pick(k)}>{label}{n ? <sup>{n}</sup> : null}</button>;
+        })}
       </nav>
-      {snap ? <Body tab={tab} s={snap} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
+      {tab === "more" ? <MoreView snap={snap} go={pick} settings={() => setSheet(true)} /> : snap ? <Body tab={tab} s={snap} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
       <UndoBar />
       {sheet && <Settings fb={snap?.your_feedback} onClose={() => setSheet(false)} onChange={() => { setConnected(isConnected()); void load(); }}
         onForget={() => { setSnap(null); setConnected(false); setError(""); setSheet(false); }} />}
+    </div>
+  );
+}
+
+const under = (t: Tab) => UNDER_MORE.some(([k]) => k === t);
+
+/** The rest of the app, one tap each. The Deck is listed only when it holds something. */
+function MoreView({ snap, go, settings }: { snap: Snapshot | null; go: (t: Tab) => void; settings: () => void }) {
+  return (
+    <div className="morelist">
+      {UNDER_MORE.filter(([k]) => k !== "deck" || snap?.deck.length).map(([k, label]) => (
+        <button key={k} onClick={() => go(k)}>{label}{tabBadge(snap, k) ? <sup>{tabBadge(snap, k)}</sup> : null}</button>))}
+      <button onClick={openFeedback}>Send feedback</button>
+      <button onClick={settings}>Settings</button>
     </div>
   );
 }
@@ -250,7 +263,6 @@ function Settings({ fb, onClose, onChange, onForget }: { fb?: Snapshot["your_fee
     <div className="scrim" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <h2>Settings</h2>
-        <button className="primary" onClick={openFeedback}>Send feedback</button>
         <YourFeedback fb={fb} />
         <p className="note">This app reads what Bench writes to your private Dropbox app folder. Each tap goes back as a new file there, and Bench applies it within 15 minutes.</p>
         <label className="field">Dropbox app key

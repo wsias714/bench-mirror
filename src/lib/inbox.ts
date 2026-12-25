@@ -15,6 +15,7 @@ export type Payload =
   | { v: 1; id: string; kind: "hs_attach"; created: string; file: string; entry: string }
   | { v: 1; id: string; kind: "twm_desk"; created: string; set: string; answers: Record<string, { choice: string; note: string }> }
   | { v: 1; id: string; kind: "item_note"; created: string; item: string; text: string }
+  | { v: 1; id: string; kind: "ask" | "thread_start"; created: string; card: string; text: string }
   | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer" | "mute" | "unmute"; note: string; fp: string }
   | { v: 1; id: string; kind: "row_done"; created: string; row: string }
   | { v: 1; id: string; kind: "row_later"; created: string; row: string; until: string }
@@ -41,6 +42,13 @@ export const deskDone = (title: string, choice = "", now = new Date(), id = uuid
 /** A progress note on one card; `item` is the opaque card id from the snapshot. Bench caps it at 1000 characters. */
 export const itemNote = (item: string, text: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "item_note", item, text: text.trim().slice(0, 1000) });
+
+/** A question or an instruction on one card (Bench src/ask.py); the answer comes back in ask/threads.json. */
+export const askCard = (card: string, text: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "ask", card, text: text.trim().slice(0, 1000) });
+/** "Have a thread do it": Bench starts a thread for the card's item within its own limits, and the card says what happened. */
+export const startThread = (card: string, text = "", now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "thread_start", card, text: text.trim().slice(0, 1000) });
 
 /** Wade's checklist (Bench E1): approve or deny one Needs card, with an optional comment. `card` is the opaque card id
     from the snapshot; `fp` is the version of the card this screen showed, so a card that changed since is refused

@@ -194,3 +194,15 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .more-fold > summary::-webkit-details-marker { display: none; }
 .more-fold > summary::after { content: "▾"; color: var(--muted); } .more-fold[open] > summary::after { content: "▴"; }
 .need-upkeep > summary { min-height: 44px; display: flex; align-items: center; }
+
+/* Ask and Source on a card (Ask.tsx) */
+.fb-row { display: flex; gap: 8px; }
+.ask { margin-top: 10px; } .ask-turn { margin-top: 10px; } .ask-err { flex: 1 1 100%; }
+.ask-q { max-width: 85%; padding: 8px 12px; border-radius: 12px 12px 3px 12px; background: var(--navy); color: var(--bg); font-size: 15px; width: fit-content; margin-inline-start: auto; }
+.ask-a { margin: 6px 8% 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px 12px 12px 3px; background: var(--card); font-size: 15px; white-space: pre-wrap; }
+.ask-turn > .meta, .ask-turn > .err { font-size: 14px; margin-top: 4px; } .ask-turn > a.btn { margin-top: 6px; }
+.src { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.src-fig { margin-bottom: 10px; } .src-fig > b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.src-fig > button { display: block; width: 100%; margin-top: 4px; padding: 6px 12px; text-align: left; font-size: 14px; } .src-fig button .meta, .src summary .meta { display: block; font-size: 12px; margin: 0; }
+.src-alone { margin: 0 0 10px; } .src .need-details { border-top: 1px solid var(--line); margin: 0; } .src .need-details > summary { color: var(--ink); justify-content: space-between; padding: 6px 0; }
+.src-text { white-space: pre-wrap; font-size: 14px; padding-bottom: 12px; font-variant-numeric: tabular-nums; } .src-text mark { background: var(--warn); color: #fff; border-radius: 3px; padding: 0 2px; }

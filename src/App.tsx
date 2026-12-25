@@ -13,6 +13,7 @@ import HomeschoolView from "./Homeschool.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
 import TodayView, { Empty, WeekView, shortDate } from "./Today.tsx";
+import { useAskSync } from "./Ask.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
 import UndoBar from "./UndoBar.tsx";
@@ -175,6 +176,7 @@ export default function App() {
     return () => { document.removeEventListener("visibilitychange", onVis); clearInterval(tick); clearInterval(poll); };
   }, [load]);
 
+  useAskSync(snap);
   const p = pill({ connected, loading, error, snap, fromCache }, now);
   const pick = (t: Tab) => { picked.current = true; setTab(t); window.scrollTo(0, 0); try { localStorage.setItem("bm-tab", t); } catch { /* ignore */ } };
 

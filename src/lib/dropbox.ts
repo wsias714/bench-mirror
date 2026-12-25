@@ -62,7 +62,7 @@ export async function signOut(): Promise<void> {
     window.localStorage.removeItem("bm-snapshot");
     window.localStorage.removeItem("bm-tab");
     window.localStorage.removeItem("bm-outbox");
-    for (const k of ["bm-money", "bm-money-draft", "bm-money-sent", "bm-money-tab"]) window.localStorage.removeItem(k);
+    for (const k of ["bm-money", "bm-money-draft", "bm-money-sent", "bm-money-tab", "bm-asks"]) window.localStorage.removeItem(k);
     window.sessionStorage.clear();
     for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister();
     for (const c of (await caches?.keys?.()) ?? []) await caches.delete(c);

@@ -5,6 +5,7 @@ import type { NeedCard, NeedDo } from "./lib/snapshot.ts";
 import { useDraft, useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
 import RowActions, { taskKey } from "./RowActions.tsx";
+import { AskSend, AskThread, SourcePanel, useAskOn } from "./Ask.tsx";
 
 const SENT = "Sent. Bench applies it within 15 minutes.";
 
@@ -21,6 +22,8 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const { waiting, at, mark } = useSent();
+  const askOn = useAskOn(), twm = c.kind.startsWith("twm_");
+  const [src, setSrc] = useState(false);
   const actKey = sentKey("d", "act", c.id), noteKey = sentKey("d", "note", c.id), muteKey = sentKey("d", "mute", c.id);
   const post = async (p: Parameters<Sender>[0], key: string, keep = false) => {
     setBusy(true); setErr("");
@@ -55,14 +58,17 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
             {c.kind === "twm_summary" && go ? <button className="primary" onClick={() => go("twm")}>Open TWM</button> : null}
             {c.kind === "lp_review" && go ? <button className="primary" onClick={() => go("school")}>Open School</button> : null}
             {top.map((l) => <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
-            {can && !typed && !open ? <button className="quiet" disabled={busy} onClick={() => setOpen(true)}>Comment</button> : null}
+            {can && typed && askOn ? <AskSend id={c.id} text={note} send={send} bare label="Ask about this" onSent={clear} /> : null}
+            {can && !typed && !open ? <button className="quiet" disabled={busy} onClick={() => setOpen(true)}>{askOn ? "Ask" : "Comment"}</button> : null}
+            {can && askOn ? <button className="quiet" aria-expanded={src} onClick={() => setSrc(!src)}>{src ? "Hide source" : "Source"}</button> : null}
             {more ? <button className="quiet last" aria-expanded={show} onClick={() => setShow(!show)}>Details</button> : null}
           </RowActions>
           {open ? (
             <>
-              <textarea className="ans" rows={3} maxLength={1000} value={note} onChange={(ev) => setNote(ev.target.value)} aria-label="Comment" placeholder="Anything to add, fix or start" autoFocus />
+              <textarea className="ans" rows={3} maxLength={1000} value={note} onChange={(ev) => setNote(ev.target.value)} aria-label={askOn ? "Ask" : "Comment"} placeholder={askOn ? "Ask, or say what to do" : "Anything to add, fix or start"} autoFocus />
               <div className="row">
-                <button className="primary" disabled={busy || !note.trim()} onClick={() => void post(itemNote(c.id, note), noteKey)}>Send comment</button>
+                {askOn ? <AskSend id={c.id} text={note} send={send} bare={twm} onSent={() => { clear(); setOpen(false); }} />
+                  : <button className="primary" disabled={busy || !note.trim()} onClick={() => void post(itemNote(c.id, note), noteKey)}>Send comment</button>}
                 <button disabled={busy} onClick={() => setOpen(false)}>Close</button>
               </div>
             </>
@@ -71,6 +77,8 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
       )}
       {waiting(noteKey) ? <div className="meta">Comment sent. Bench files it within 15 minutes.</div> : null}
       {err && <div className="err">{err}</div>}
+      <AskThread id={c.id} />
+      {src ? <SourcePanel id={c.id} /> : null}
       {(c.note_list ?? []).map((n, i) => (
         <div className="fb-note answered" key={i}><span className="eyebrow">{n.at} · {n.by}</span> {n.text}{n.status ? <div className="need-status">{n.status}</div> : null}</div>))}
       {more && show ? (

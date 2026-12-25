@@ -90,7 +90,7 @@ export function createOutbox(d: Deps) {
 }
 
 const LABEL: Partial<Record<string, string>> = {
-  row_done: "Done", item_note: "Comment", twm_feedback: "Comment", twm_queue: "Answer", twm_desk: "Answers", lp_pick: "Pick", lp_submit: "Submission", hs_attach: "Match",
+  row_done: "Done", ask: "Question", thread_start: "Thread", item_note: "Comment", twm_feedback: "Comment", twm_queue: "Answer", twm_desk: "Answers", lp_pick: "Pick", lp_submit: "Submission", hs_attach: "Match",
 };
 const DO: Record<string, string> = { approve: "Choice", deny: "Choice", answer: "Answer", mute: "Hidden", unmute: "Shown again" };
 /** A word or two for the Undo line. */

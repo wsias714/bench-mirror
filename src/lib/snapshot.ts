@@ -4,7 +4,7 @@ export interface Ev { id: string; title: string; domain: string; due: string; da
 /** A row he put off, and the day it comes back. */
 export interface PutOff { id: string; title: string; until: string; /** The Today or Week row about the same task. */ row?: string }
 export interface Card { id: string; kind: string; title: string; domain: string; outcome: string; created: string; will?: string }
-export interface Thread { title: string; project: string; status: string; needs_you: boolean }
+export interface Thread { title: string; project: string; status: string; needs_you: boolean; area?: string }
 /** A thread the keep-moving pass started: a fixed state word and the date it was set; no thread text. */
 export interface PassRow { title: string; state: string; since: string; moved_on: boolean }
 /** The briefing's numbered "Needs your OK" list: plain title, what it changes, the Chief of Staff's verdict word. Read-only. */
@@ -275,7 +275,7 @@ export interface Snapshot {
   schema: number; generated_at: string; stale_after_min: number; read_only: boolean;
   today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number; later?: PutOff[] };
   deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; state?: StateView;
-  threads: { as_of: string; error: string; needs_you: number; items: Thread[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
+  threads: { as_of: string; error: string; needs_you: number; items: Thread[]; areas?: { name: string; quiet: string[] }[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;
   your_feedback?: { available: boolean; items?: { app: string; text: string; state: string; sent: string }[]; hidden?: number };
   inbox: { dir: string; accepts: string[]; applied: string[]; waiting?: { key: string; why: string }[]; refused?: { key: string; why: string; at: string }[] };

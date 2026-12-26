@@ -49,6 +49,23 @@ const ThreadRow = ({ t }: { t: Thread }) => (
     <div className="meta"><span className="chip">{t.project}</span>{t.status}{t.needs_you ? " · needs you" : ""}</div>
   </div>
 );
+/** Live threads under their area, with the projects that have nothing open named in one line (Wade, 12-26). */
+const ByArea = ({ t }: { t: Snapshot["threads"] }) => {
+  if (!t.areas?.length) return t.items.length ? <>{t.items.map((x, i) => <ThreadRow key={i} t={x} />)}</> : <Empty text="No live threads." />;
+  const rest = t.items.filter((x) => !t.areas!.some((a) => a.name === x.area));
+  return (
+    <>
+      {t.areas.map((a) => (
+        <section key={a.name}>
+          <h3>{a.name}</h3>
+          {t.items.filter((x) => x.area === a.name).map((x, i) => <ThreadRow key={i} t={x} />)}
+          {a.quiet.length ? <p className="meta">Nothing open: {a.quiet.join(", ")}</p> : null}
+        </section>
+      ))}
+      {rest.map((x, i) => <ThreadRow key={i} t={x} />)}
+    </>
+  );
+};
 /** One line per thread the keep-moving pass started. A moved-on thread says so instead of repeating an old outcome. */
 const PassCard = ({ r }: { r: PassRow }) => (
   <div className={`card${r.state === "needs you" ? " need" : ""}`}>
@@ -95,7 +112,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
             <h3>All live threads</h3>
           </>
         ) : null}
-        {s.threads.items.length ? s.threads.items.map((t, i) => <ThreadRow key={i} t={t} />) : <Empty text="No live threads." />}
+        <ByArea t={s.threads} />
       </>
     );
   }

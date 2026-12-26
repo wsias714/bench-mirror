@@ -95,6 +95,10 @@ test("waiting label counts whole days from since", () => {
   assert.equal(waitingLabel("2026-11-17", now), "since yesterday");
   assert.equal(waitingLabel("", now), "");
 });
+test("a cut-off date shows no age", () => {
+  const now = Date.parse("2026-11-18T09:00:00");
+  for (const bad of ["2026", "2026-11"]) assert.equal(waitingLabel(bad, now), "", bad);
+});
 test("a card that arrived today is still new today in the evening", () => {
   assert.equal(waitingLabel("2026-11-18", Date.parse("2026-11-18T18:49:00")), "new today");
 });

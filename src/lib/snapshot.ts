@@ -244,7 +244,7 @@ export function phoneLink(url: string): boolean {
     "waiting 10d"; "" for an unreadable date. */
 export function waitingLabel(since: string, now = Date.now()): string {
   const t = Date.parse(`${since.slice(0, 10)}T00:00`); // his midnight: a bare date parses as UTC, a day off from 4 pm
-  if (!since || Number.isNaN(t)) return "";
+  if (!/^\d{4}-\d\d-\d\d/.test(since) || Number.isNaN(t)) return ""; // "2026-11" + T00:00 parses as the 1st
   const d = Math.floor((now - t) / 86400000);
   return d > 1 ? `waiting ${d}d` : d === 1 ? "since yesterday" : "new today";
 }

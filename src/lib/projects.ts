@@ -16,7 +16,7 @@ export function areaModels(areas: AreaIn[], threads: LiveThread[]): Area[] {
       const mine = here.filter((t) => p.key && t.project === p.key);
       const yours = items.filter((i) => i.yours).length, asks = mine.some((t) => t.needs_you);
       const tone: Tone = p.stale ? "stale" : yours || asks ? "you" : items.length || mine.length ? "open" : "clear";
-      const pill = p.stale ? "Page out of date" : yours ? `Your move · ${yours}` : asks ? "A thread asks you" : "No move from you";
+      const pill = p.stale ? "Page out of date" : yours ? `Your move · ${yours}` : asks ? "A thread asks you" : items.length ? "No move from you" : "Threads only";
       return { key: p.key, label: p.label || p.key || "Project", stale: p.stale, items, yours, threads: mine, tone, pill };
     }).sort((x, y) => y.yours - x.yours || Number(y.tone === "you") - Number(x.tone === "you") || y.items.length - x.items.length);
     const loose = here.filter((t) => !cards.some((c) => c.threads.includes(t)));

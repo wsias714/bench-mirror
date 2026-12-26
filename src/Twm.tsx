@@ -4,7 +4,7 @@ import OnYourDesk from "./OnYourDesk.tsx";
 import Documents from "./Documents.tsx";
 import Fold from "./Fold.tsx";
 import NeedCardRow from "./NeedCard.tsx";
-import { QueueCard, useSent } from "./Answer.tsx";
+import { QueueCard, useSent, openDeskQuestions } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
 import { sentKey } from "./lib/inbox.ts";
 import { dayLabel } from "./lib/snapshot.ts";
@@ -99,9 +99,12 @@ function TimelineView({ t }: { t?: Timeline12 }) {
 }
 
 /** The TWM tab: what needs him, the open questions, every document, then everything else under Status. */
-export default function TwmView({ t, send, can, needs, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
+export default function TwmView({ t, send, can, needs: all, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
   const { waiting } = useSent();
   if (!t.available) return <div className="empty">TWM data isn't available.</div>;
+  // While the Sunday long form is open it holds the interview questions, so they are not listed a second time.
+  const longForm = !!t.desk?.available && !!t.desk.id?.endsWith("-survey") && openDeskQuestions(t.desk, waiting).length > 0;
+  const needs = longForm ? all.filter((c) => c.kind !== "twm_interview") : all;
   const f = t.failures, h = t.health, d = t.digest, lr = t.last_run;
   const bad = ["failed", "stopped", "missed"].includes(t.night?.level ?? "");
   const queue = t.decisions_waiting ?? [], council = t.decisions_council ?? [];

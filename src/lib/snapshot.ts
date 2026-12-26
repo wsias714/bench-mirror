@@ -45,7 +45,7 @@ export interface Board {
 }
 export interface Feedback { id: string; file: string; where: string; item: string; text: string; status: "open" | "answered"; answered: string; answer: string }
 export interface Surfaces { available: boolean; night?: string; ok?: boolean; surfaces?: { surface: string; ok: boolean; why: string }[] }
-export interface DeskAction { id: string; kind: "decision" | "checkin" | "pdf" | "link" | "task"; title: string; context?: string; action: string; due: string; qid: string; set: string; status: string; waiting_days: number; nudge: boolean; pdf: boolean; /** Asks for a choice: a bare Done is refused. */ pick?: boolean }
+export interface DeskAction { id: string; kind: "decision" | "checkin" | "pdf" | "link" | "task"; title: string; context?: string; action: string; due: string; qid: string; set: string; status: string; waiting_days: number; nudge: boolean; pdf: boolean; /** Asks for a choice: a bare Done is refused. */ pick?: boolean; /** Only says what something is: no button. */ info?: boolean }
 export interface DeskActions { available: boolean; generated?: string; waiting?: number; hidden_private?: number; items?: DeskAction[] }
 /** A TWM PDF whose copy sits in the app folder's desk/ (Bench 2026-12-25). No file name or path. */
 export interface TwmDoc { id: string; title: string; date: string; group: string; size: number }

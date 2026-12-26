@@ -9,6 +9,28 @@ import type { Sender } from "./Answer.tsx";
 const PdfReader = lazy(() => import("./PdfReader.tsx"));   // pdf.js loads only when a document is opened
 const FIRST = 5;
 
+const isDesign = (d: TwmDoc) => d.group === "Designs";
+export const designDocs = (t: Twm) => twmDocs(t).filter(isDesign).sort((a, b) => a.title.localeCompare(b.title));
+
+/** TWM's page mock-ups, one line each, in their own order; a tap opens one. */
+export function Designs({ t, can }: { t: Twm; can: boolean }) {
+  const [open, setOpen] = useState<TwmDoc | null>(null);
+  return (
+    <>
+      <div className="folds">
+        {designDocs(t).map((d) => (
+          <button className="doc" key={d.id} onClick={() => setOpen(d)}><span className="doc-t">{d.title}</span></button>))}
+      </div>
+      {open && (
+        <Suspense fallback={<div className="reader"><div className="empty">Loading…</div></div>}>
+          <PdfReader id={open.id} title={open.title} onClose={() => setOpen(null)}>
+            {can ? <Comment key={open.id} file={FEEDBACK_FILES.delivery} where="On your desk" item={`Page design ${open.title}`} /> : null}
+          </PdfReader>
+        </Suspense>)}
+    </>
+  );
+}
+
 /** Every TWM PDF, newest first, one line each. A dot marks one TWM is waiting for him to read; Done clears the dot and
     the document stays. */
 export default function Documents({ t, send, can }: { t: Twm; send: Sender; can: boolean }) {
@@ -17,10 +39,11 @@ export default function Documents({ t, send, can }: { t: Twm; send: Sender; can:
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const docs = twmDocs(t);
+  const docs = twmDocs(t).filter((d) => !isDesign(d));
+  const designs = designDocs(t).length;
   const ask = (d: TwmDoc) => (t.actions?.items ?? []).find((a) => a.kind === "pdf" && a.id === d.id && !waiting(sentKey("p", `act:${a.id}`)));
   const held = t.documents?.held ?? [];
-  if (!docs.length && !held.length) return null;
+  if (!docs.length && !held.length && !designs) return null;
   const a = open ? ask(open) : undefined;
   const done = async () => {
     if (!a) return;
@@ -32,6 +55,7 @@ export default function Documents({ t, send, can }: { t: Twm; send: Sender; can:
   const unread = docs.filter((d) => ask(d)).length;
   return (
     <>
+      {designs ? <><h2>Page designs ({designs})</h2><Designs t={t} can={can} /></> : null}
       <h2>Documents ({docs.length}{unread ? `, ${unread} to read` : ""})</h2>
       <div className="folds">
         {(all ? docs : docs.slice(0, FIRST)).map((d) => (

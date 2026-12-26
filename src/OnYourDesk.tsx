@@ -6,10 +6,11 @@ import type { DeskAction, Twm } from "./lib/snapshot.ts";
 import { DeskCard, openDeskQuestions, useDraft, useSent } from "./Answer.tsx";
 import Comment, { FEEDBACK_FILES } from "./Comment.tsx";
 import Fold from "./Fold.tsx";
+import { Designs, designDocs } from "./Documents.tsx";
 import type { Sender } from "./Answer.tsx";
 
 /** One thing on the desk that is not a document: a task gets Done, a choice is closed only with the choice typed. */
-function Row({ a, send, can }: { a: DeskAction; send: Sender; can: boolean }) {
+function Row({ a, t, send, can }: { a: DeskAction; t: Twm; send: Sender; can: boolean }) {
   const { mark } = useSent();
   const [text, setText, clearText] = useDraft(`act:${a.id}`, "");
   const [busy, setBusy] = useState(false);
@@ -27,9 +28,10 @@ function Row({ a, send, can }: { a: DeskAction; send: Sender; can: boolean }) {
       {a.context && a.context !== a.title && <div className="meta">{a.qid ? `${a.qid}: ` : ""}{a.context}</div>}
       {a.action && <div className="meta">{a.action}</div>}
       {a.status && <div className="meta">Status: {a.status}</div>}
+      {/\bdesigns\b/i.test(a.title) && designDocs(t).length ? <Designs t={t} can={can} /> : null}
       {a.kind === "checkin" ? <div className="meta">This check-in isn't open for answers here yet.</div>
         : a.kind === "pdf" ? <div className="meta">This PDF isn't on the phone yet. Open it on the desktop.</div> : null}
-      {!can ? <div className="meta">Connect Dropbox in Settings to respond.</div>
+      {a.info ? null : !can ? <div className="meta">Connect Dropbox in Settings to respond.</div>
         : a.kind === "checkin" ? null
         : typed ? (
           <>
@@ -61,7 +63,7 @@ export default function OnYourDesk({ t, send, can }: { t: Twm; send: Sender; can
         <>
           <h2>On your desk</h2>
           <div className="folds">
-            {rows.map((a) => <Fold key={a.id} title={a.title} right={dayLabel(a.due) || a.due || (a.nudge && a.waiting_days ? `${a.waiting_days} days` : "")}><Row a={a} send={send} can={can} /></Fold>)}
+            {rows.map((a) => <Fold key={a.id} title={a.title} right={dayLabel(a.due) || a.due || (a.nudge && a.waiting_days ? `${a.waiting_days} days` : "")}><Row a={a} t={t} send={send} can={can} /></Fold>)}
             {desk && !open.length ? <Fold title={title} right="answered">{set}</Fold> : null}
           </div>
         </>) : null}

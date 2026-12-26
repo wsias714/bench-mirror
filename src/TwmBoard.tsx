@@ -50,12 +50,18 @@ export default function TwmBoard({ b, surfaces }: { b?: Board; surfaces?: Surfac
       style={{ left: s.x + 2, width: s.w - 4, top: HEAD + li * LH + 4, height: LH - 8 }}>
       {status && <span className={sdot(status)} />} {text}</button>;
   }));
-  const miles = (b.milestones ?? []).map((m, i) => {
+  /* Milestones closer than a marker's width share one marker; a tap shows them all. */
+  const marks: { x: number; wade: boolean; ids: string[] }[] = [];
+  (b.milestones ?? []).map((m, i) => ({ m, i, x: Math.max(11, g.xOf(m.date)) })).sort((p, q) => p.x - q.x).forEach(({ m, i, x }) => {
     const id = `m${i}`; detail[id] = [`${m.wade ? "✋ " : ""}${m.name}`, m.date + (m.status ? ` · ${m.status}` : "")];
     target[id] = { file: m.source === "delivery" ? FEEDBACK_FILES.delivery : FEEDBACK_FILES.timeline, where: "Milestones", item: m.name };
-    return <button key={id} className={`ms${m.wade ? " wade" : ""}`} aria-label={m.name} onClick={() => setPick(id)}
-      style={{ left: g.xOf(m.date) - 11, top: H - 28 }} />;
+    const last = marks.at(-1);
+    if (last && x - last.x < 30) { last.ids.push(id); last.wade ||= m.wade; } else marks.push({ x, wade: m.wade, ids: [id] });
   });
+  const miles = marks.map(({ x, wade, ids }) => (
+    <button key={ids[0]} className={`ms${wade ? " wade" : ""}`} aria-label={ids.map((k) => detail[k][0]).join("; ")} onClick={() => setPick(ids.join(" "))}
+      style={{ left: x - 11, top: H - 28 }}>{ids.length > 1 ? <span>{ids.length}</span> : null}</button>));
+  const picked = (pick ?? "").split(" ").filter((k) => detail[k]);
   const hl = st.health, ms = st.milestone, sp = st.sprint;
   const stale = (surfaces?.available ? surfaces.surfaces ?? [] : []).filter((x) => !x.ok);
   return (
@@ -81,10 +87,11 @@ export default function TwmBoard({ b, surfaces }: { b?: Board; surfaces?: Surfac
         {blocks}{miles}
         <div className="today" style={{ left: g.xOf(b.today ?? "") }} />
       </div></div>
-      {pick && detail[pick] && <div className="card pop">
+      {picked.length > 0 && <div className="card pop">
         <button className="fb-btn" onClick={() => setPick(null)}>Close</button>
-        {detail[pick].filter(Boolean).map((t, i) => i === 0 ? <div className="t" key={i}>{t}</div> : <div key={i} className={i > 1 ? "meta" : ""}>{t}</div>)}
-        {target[pick] && <div onClick={(e) => e.stopPropagation()}><Comment key={pick} {...target[pick]} /></div>}</div>}
+        {picked.map((k) => <div key={k}>
+          {detail[k].filter(Boolean).map((t, i) => i === 0 ? <div className="t" key={i}>{t}</div> : <div key={i} className={i > 1 ? "meta" : ""}>{t}</div>)}
+          {target[k] && <div onClick={(e) => e.stopPropagation()}><Comment {...target[k]} /></div>}</div>)}</div>}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import Projects from "./Projects.tsx";
 import { setInboxMarks } from "./lib/status.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SNAPSHOT_PATH } from "./config.ts";
@@ -49,33 +50,6 @@ const ThreadRow = ({ t }: { t: Thread }) => (
     <div className="meta"><span className="chip">{t.project}</span>{t.status}{t.needs_you ? " · needs you" : ""}</div>
   </div>
 );
-/** Live threads under their area, with the projects that have nothing open named in one line (Wade, 12-26). */
-const ByArea = ({ t }: { t: Snapshot["threads"] }) => {
-  if (!t.areas?.length) return t.items.length ? <>{t.items.map((x, i) => <ThreadRow key={i} t={x} />)}</> : <Empty text="No live threads." />;
-  const rest = t.items.filter((x) => !t.areas!.some((a) => a.name === x.area));
-  return (
-    <>
-      {t.areas.map((a) => {
-        const here = t.items.filter((x) => x.area === a.name);
-        const projects = a.projects ?? [];
-        return (
-          <section key={a.name}>
-            <h3>{a.name}</h3>
-            {projects.map((p) => (
-              <div key={p.key}>
-                {here.filter((x) => x.project === p.key).map((x, i) => <ThreadRow key={i} t={x} />)}
-                {p.next ? <p className="meta">Next: {p.next}{p.stale ? " (page out of date)" : ""}</p> : null}
-              </div>
-            ))}
-            {here.filter((x) => !projects.some((p) => p.key === x.project)).map((x, i) => <ThreadRow key={i} t={x} />)}
-            {a.quiet.length ? <p className="meta">Nothing open: {a.quiet.join(", ")}</p> : null}
-          </section>
-        );
-      })}
-      {rest.map((x, i) => <ThreadRow key={i} t={x} />)}
-    </>
-  );
-};
 /** One line per thread the keep-moving pass started. A moved-on thread says so instead of repeating an old outcome. */
 const PassCard = ({ r }: { r: PassRow }) => (
   <div className={`card${r.state === "needs you" ? " need" : ""}`}>
@@ -110,19 +84,15 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
   if (tab === "week") return <WeekView s={s} now={now} send={sendAnswer} can={isConnected()} />;
   if (tab === "school") return <HomeschoolView h={s.homeschool} send={sendAnswer} can={isConnected()} />;
   if (tab === "threads") {
+    const t = s.threads;
     return (
       <>
-        <div className="stats"><b>{s.threads.needs_you}</b> waiting on you · as of {localTime(s.threads.as_of) || "?"}</div>
-        {s.threads.error && <p className="err">{s.threads.error}</p>}
-        {s.threads.housekeeping?.items.length ? <HkCard h={s.threads.housekeeping} /> : null}
-        {s.threads.pass?.length ? (
-          <>
-            <h3>Started by the keep-moving pass</h3>
-            {s.threads.pass.map((r, i) => <PassCard key={i} r={r} />)}
-            <h3>All live threads</h3>
-          </>
-        ) : null}
-        <ByArea t={s.threads} />
+        <div className="stats"><b>{t.needs_you}</b> thread{t.needs_you === 1 ? "" : "s"} waiting on you · as of {localTime(t.as_of) || "?"}</div>
+        {t.error && <p className="err">{t.error}</p>}
+        {t.areas?.length ? <Projects areas={t.areas} threads={t.items} />
+          : t.items.length ? t.items.map((x, i) => <ThreadRow key={i} t={x} />) : <Empty text="No live threads." />}
+        {t.housekeeping?.items.length ? <HkCard h={t.housekeeping} /> : null}
+        {t.pass?.length ? <><h3>Started by the keep-moving pass</h3>{t.pass.map((r, i) => <PassCard key={i} r={r} />)}</> : null}
       </>
     );
   }

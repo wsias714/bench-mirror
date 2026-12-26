@@ -275,7 +275,7 @@ export interface Snapshot {
   schema: number; generated_at: string; stale_after_min: number; read_only: boolean;
   today: { counts: { overdue: number; upcoming: number; active: number }; top: Ev[]; outstanding: Ev[]; more?: number; hidden?: number; later?: PutOff[] };
   deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; state?: StateView;
-  threads: { as_of: string; error: string; needs_you: number; items: Thread[]; areas?: { name: string; quiet: string[] }[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
+  threads: { as_of: string; error: string; needs_you: number; items: Thread[]; areas?: { name: string; quiet: string[]; projects?: { key: string; next: string; stale: boolean }[] }[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;
   your_feedback?: { available: boolean; items?: { app: string; text: string; state: string; sent: string }[]; hidden?: number };
   inbox: { dir: string; accepts: string[]; applied: string[]; waiting?: { key: string; why: string }[]; refused?: { key: string; why: string; at: string }[] };

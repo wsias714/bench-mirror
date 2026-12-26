@@ -55,13 +55,23 @@ const ByArea = ({ t }: { t: Snapshot["threads"] }) => {
   const rest = t.items.filter((x) => !t.areas!.some((a) => a.name === x.area));
   return (
     <>
-      {t.areas.map((a) => (
-        <section key={a.name}>
-          <h3>{a.name}</h3>
-          {t.items.filter((x) => x.area === a.name).map((x, i) => <ThreadRow key={i} t={x} />)}
-          {a.quiet.length ? <p className="meta">Nothing open: {a.quiet.join(", ")}</p> : null}
-        </section>
-      ))}
+      {t.areas.map((a) => {
+        const here = t.items.filter((x) => x.area === a.name);
+        const projects = a.projects ?? [];
+        return (
+          <section key={a.name}>
+            <h3>{a.name}</h3>
+            {projects.map((p) => (
+              <div key={p.key}>
+                {here.filter((x) => x.project === p.key).map((x, i) => <ThreadRow key={i} t={x} />)}
+                {p.next ? <p className="meta">Next: {p.next}{p.stale ? " (page out of date)" : ""}</p> : null}
+              </div>
+            ))}
+            {here.filter((x) => !projects.some((p) => p.key === x.project)).map((x, i) => <ThreadRow key={i} t={x} />)}
+            {a.quiet.length ? <p className="meta">Nothing open: {a.quiet.join(", ")}</p> : null}
+          </section>
+        );
+      })}
       {rest.map((x, i) => <ThreadRow key={i} t={x} />)}
     </>
   );

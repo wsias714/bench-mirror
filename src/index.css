@@ -183,6 +183,11 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .pickday input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: .01; }
 .pickday input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
 
+/* The "+" box (QuickAdd.tsx) */
+.top h1 { flex: 1; } .plus { min-width: 48px; padding: 0; font-size: 26px; line-height: 1; }
+.qa-place { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .qa-place > * { min-width: 0; }
+.qa-place select, .qa-place input { display: block; width: 100%; height: 46px; margin: 4px 0 0; padding: 8px 10px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+
 /* What was just tapped, while it can still be taken back */
 .undo { position: fixed; left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 15; max-width: 616px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--navy); color: var(--bg); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
 .undo span { flex: 1 1 auto; min-width: 0; font-size: 15px; } .undo button { background: transparent; border-color: currentColor; color: inherit; font-weight: 700; }

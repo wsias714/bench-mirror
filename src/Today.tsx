@@ -6,6 +6,7 @@ import { useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
 import CardNotes from "./CardNotes.tsx";
 import NeedCardRow, { HiddenKinds } from "./NeedCard.tsx";
+import { JustAdded } from "./QuickAdd.tsx";
 import { taskKey } from "./RowActions.tsx";
 
 export const shortDate = (iso: string) => {
@@ -75,6 +76,7 @@ export default function TodayView({ s, now, send, can, go }: Props & { go: (t: "
   return (
     <>
       {n?.unreadable ? <div className="meta warn">{n.unreadable} source{n.unreadable === 1 ? "" : "s"} could not be read, so this may be short.</div> : null}
+      <JustAdded />
       {p.now.map(card)}
       {p.nowRows.map(row)}
       {!p.now.length && !p.nowRows.length ? <Empty text="Nothing waits on you." /> : null}

@@ -96,6 +96,7 @@ const DO: Record<string, string> = { approve: "Choice", deny: "Choice", answer: 
 /** A word or two for the Undo line. */
 export function heldLabel(p: Payload): string {
   if (p.kind === "row_later") return p.until ? `Later, ${p.until.slice(5).replace("-", "/")}` : "Back on the list";
+  if (p.kind === "quick_add") return p.undo ? "New task taken back" : p.of ? "Change" : "New task";
   if (p.kind === "need_act") return DO[p.action] ?? "Choice";
   return LABEL[p.kind] ?? "Sent";
 }

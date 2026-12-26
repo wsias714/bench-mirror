@@ -17,6 +17,7 @@ export type Payload =
   | { v: 1; id: string; kind: "item_note"; created: string; item: string; text: string }
   | { v: 1; id: string; kind: "ask" | "thread_start"; created: string; card: string; text: string }
   | { v: 1; id: string; kind: "need_act"; created: string; card: string; action: "approve" | "deny" | "answer" | "mute" | "unmute"; note: string; fp: string }
+  | { v: 1; id: string; kind: "quick_add"; created: string; text?: string; area?: string; due?: string; of?: string; undo?: true }
   | { v: 1; id: string; kind: "row_done"; created: string; row: string }
   | { v: 1; id: string; kind: "row_later"; created: string; row: string; until: string }
   | { v: 1; id: string; kind: "feedback"; created: string; app: "bench-mirror"; fkind: "bug" | "idea" | "other"; fversion: string; text: string };
@@ -59,6 +60,15 @@ export const needAct = (card: string, action: "approve" | "deny" | "answer" | "m
 /** Done and Later on any task row. `row` is the opaque id of the row or card; `until` is a day, or "" to bring it back now. */
 export const rowDone = (row: string, now = new Date(), id = uuid()): Payload => ({ ...head(now, id), kind: "row_done", row });
 export const rowLater = (row: string, until: string, now = new Date(), id = uuid()): Payload => ({ ...head(now, id), kind: "row_later", row, until });
+
+/** The "+" box: one line for Bench to file as a task. "" for the area or the day means read it from the words. */
+type Quick = Extract<Payload, { kind: "quick_add" }>;
+export const quickAdd = (text: string, area = "", due = "", now = new Date(), id = uuid()): Quick =>
+  ({ ...head(now, id), kind: "quick_add", text: text.trim().slice(0, 300), area, due });
+/** Fix, or take back, one this phone added; `of` is the id of the file that made it. */
+export const quickChange = (of: string, text: string, area: string, due: string, now = new Date(), id = uuid()): Quick =>
+  ({ ...head(now, id), kind: "quick_add", of, text: text.trim().slice(0, 300), area, due });
+export const quickUndo = (of: string, now = new Date(), id = uuid()): Quick => ({ ...head(now, id), kind: "quick_add", of, undo: true });
 
 export const lpPick = (lp: string, key: string, picked: boolean, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "lp_pick", lp, key, picked });

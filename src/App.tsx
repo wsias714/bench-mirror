@@ -16,6 +16,7 @@ import TodayView, { Empty, WeekView, shortDate } from "./Today.tsx";
 import { useAskSync } from "./Ask.tsx";
 import { sendAnswer } from "./lib/sendAnswer.ts";
 import { openFeedback } from "./feedback.ts";
+import QuickAddSheet from "./QuickAdd.tsx";
 import UndoBar from "./UndoBar.tsx";
 
 type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state" | "more";
@@ -123,6 +124,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(isConnected());
   const [sheet, setSheet] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [now, setNow] = useState(Date.now());
 
   const load = useCallback(async () => {
@@ -185,6 +187,7 @@ export default function App() {
       <div className="top">
         <h1>{TABS.find(([k]) => k === tab)?.[1]}</h1>
         <button className={`pill ${p.kind}`} onClick={() => (connected ? void load() : setSheet(true))} aria-label={`Refresh. ${p.text}`}><span className="dot" />{p.text}</button>
+        {connected && snap?.inbox?.accepts?.includes("quick_add") ? <button className="primary plus" aria-label="Add a task" onClick={() => setAdding(true)}>+</button> : null}
       </div>
       {error && connected && <p className="err">{error}</p>}
       <nav className="tabs" aria-label="Screens">
@@ -195,6 +198,7 @@ export default function App() {
       </nav>
       {tab === "more" ? <MoreView snap={snap} go={pick} settings={() => setSheet(true)} /> : snap ? <Body tab={tab} s={snap} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
       <UndoBar />
+      {adding && <QuickAddSheet onClose={() => setAdding(false)} />}
       {sheet && <Settings fb={snap?.your_feedback} onClose={() => setSheet(false)} onChange={() => { setConnected(isConnected()); void load(); }}
         onForget={() => { setSnap(null); setConnected(false); setError(""); setSheet(false); }} />}
     </div>

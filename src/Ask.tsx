@@ -3,6 +3,8 @@ import { describeError, dropboxRemote, isConnected } from "./lib/dropbox.ts";
 import { askCard, startThread } from "./lib/inbox.ts";
 import { THREADS_PATH, anyWaiting, parseSource, parseThreads, prunePending, sourcePath, split, turnLine, turnsOf } from "./lib/ask.ts";
 import type { AskDo, Pending, Source, Threads, Turn } from "./lib/ask.ts";
+import { parseAdded, pruneAdds } from "./lib/quickadd.ts";
+import type { Added, QuickPayload } from "./lib/quickadd.ts";
 import { phoneLink } from "./lib/snapshot.ts";
 import type { Sender } from "./Answer.tsx";
 import { outbox } from "./lib/sendAnswer.ts";
@@ -10,16 +12,19 @@ import { outbox } from "./lib/sendAnswer.ts";
 /* One store for every card: the conversations file, what was just sent, and whether this Bench answers questions at all. */
 const KEY = "bm-asks";
 const POLL_MS = 20_000;
-const readPending = (): Pending[] => { try { const v: unknown = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? (v as Pending[]) : []; } catch { return []; } };
-let store: { on: boolean; threads: Threads; pending: Pending[] } = { on: false, threads: {}, pending: readPending() };
+const ADDS = "bm-adds";
+const readList = <T,>(key: string): T[] => { try { const v: unknown = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? (v as T[]) : []; } catch { return []; } };
+/* `added` and `sent` are the "+" box: what Bench filed, and what this phone sent about it that Bench has not done yet. */
+let store: { on: boolean; threads: Threads; pending: Pending[]; added: Added[]; sent: QuickPayload[] } =
+  { on: false, threads: {}, pending: readList<Pending>(KEY), added: [], sent: readList<QuickPayload>(ADDS) };
 const subs = new Set<() => void>();
 const put = (n: Partial<typeof store>) => {
   store = { ...store, ...n };
-  try { localStorage.setItem(KEY, JSON.stringify(store.pending)); } catch { /* per-viewer convenience only */ }
+  try { localStorage.setItem(KEY, JSON.stringify(store.pending)); localStorage.setItem(ADDS, JSON.stringify(store.sent)); } catch { /* per-viewer convenience only */ }
   subs.forEach((f) => f());
 };
 /* An undone question never left the phone, so it stops showing as waiting. */
-outbox.subscribe((u) => { if (u) put({ pending: store.pending.filter((p) => p.id !== u.p.id) }); });
+outbox.subscribe((u) => { if (u) put({ pending: store.pending.filter((p) => p.id !== u.p.id), sent: store.sent.filter((p) => p.id !== u.p.id) }); });
 const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => store);
 
 async function loadThreads() {
@@ -27,15 +32,16 @@ async function loadThreads() {
   try {
     const f = await dropboxRemote().read(THREADS_PATH);
     const threads = f ? parseThreads(f.text) : {};
-    put({ threads, pending: prunePending(store.pending, threads) });
+    const added = f ? parseAdded(f.text) : [];
+    put({ threads, pending: prunePending(store.pending, threads), added, sent: pruneAdds(store.sent, added) });
   } catch { /* the last copy stays; the snapshot's own error line already says when Dropbox is unreachable */ }
 }
 
 /** Called once by App: reads the conversations with each new snapshot, and every 20 seconds while an answer is on its way. */
 export function useAskSync(snap: { generated_at: string; inbox?: { accepts?: string[] } } | null) {
   const on = !!snap?.inbox?.accepts?.includes("ask");
-  const { threads, pending } = useStore();
-  const waiting = on && anyWaiting(threads, pending);
+  const { threads, pending, sent } = useStore();
+  const waiting = on && (anyWaiting(threads, pending) || sent.length > 0);
   useEffect(() => { put({ on }); if (on) void loadThreads(); }, [on, snap]);
   useEffect(() => {
     if (!waiting) return;
@@ -45,6 +51,8 @@ export function useAskSync(snap: { generated_at: string; inbox?: { accepts?: str
 }
 /** False with an older Bench: the comment box then files a plain note, as before. */
 export const useAskOn = () => useStore().on;
+export const useAdded = () => { const { added, sent } = useStore(); return { added, sent }; };
+export const addSent = (p: QuickPayload) => put({ sent: [...store.sent, p] });
 
 /** The two things a typed line can do on a card. `bare` leaves out the thread button (TWM's cards). */
 export function AskSend({ id, text, send, bare, label = "Send", onSent }: { id: string; text: string; send: Sender; bare?: boolean; label?: string; onSent: () => void }) {

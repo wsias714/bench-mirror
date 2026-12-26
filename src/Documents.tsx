@@ -3,10 +3,11 @@ import { deskDone, sentKey } from "./lib/inbox.ts";
 import { dayLabel, twmDocs } from "./lib/snapshot.ts";
 import type { Twm, TwmDoc } from "./lib/snapshot.ts";
 import { useSent } from "./Answer.tsx";
+import { freshOnFail } from "./lib/fresh.ts";
 import Comment, { FEEDBACK_FILES } from "./Comment.tsx";
 import type { Sender } from "./Answer.tsx";
 
-const PdfReader = lazy(() => import("./PdfReader.tsx"));   // pdf.js loads only when a document is opened
+const PdfReader = lazy(() => freshOnFail(() => import("./PdfReader.tsx")));   // pdf.js loads only when a document is opened
 const FIRST = 5;
 
 const isDesign = (d: TwmDoc) => d.group === "Designs";

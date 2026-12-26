@@ -3,6 +3,8 @@ import { deskAnswers, isWaiting, pruneSent, queueAcceptDefault, queueAnswer, sen
 import type { Payload, Sent } from "./lib/inbox.ts";
 import { outbox } from "./lib/sendAnswer.ts";
 import type { Desk, Twm } from "./lib/snapshot.ts";
+import { deskDue, isPending, stateMark } from "./lib/status.ts";
+import type { Mark } from "./lib/status.ts";
 import Fold from "./Fold.tsx";
 
 /** Send one payload; resolves to "" on success or a readable message. */
@@ -34,7 +36,8 @@ export function useSent() {
     saveSent(n); outbox.noteMark(key);
     setSent((s) => ({ ...s, ...n }));
   };
-  return { waiting: (key: string) => isWaiting(sent, key), at: (key: string) => (isWaiting(sent, key) ? sent[key] : 0), mark };
+  const at = (key: string) => (isWaiting(sent, key) ? sent[key] : 0);
+  return { waiting: (key: string) => isPending(key, at(key)), at, mark };
 }
 
 /** useState that keeps its value in localStorage per entry, so a half-typed answer survives leaving the app.
@@ -53,15 +56,16 @@ export function useDraft<T>(key: string, empty: T): [T, (v: T) => void, () => vo
   return [v, set, clear];
 }
 
-const APPLIES = "Answered, applies at the next 23:00 cycle";
-const WAIT = "Sent. Bench picks it up within 15 minutes.";
+/** The words under a card, in its own colour: accepted, sent and not yet accepted, or not taken. */
+export const StateLine = ({ m }: { m: Mark }) => (m.line ? <div className={`state tone-${m.tone}`}>{m.line}</div> : null);
 
 export function QueueCard({ q, send, can }: { q: NonNullable<Twm["decisions_waiting"]>[number]; send: Sender; can: boolean }) {
-  const { waiting, mark } = useSent();
+  const { at, mark } = useSent();
   const [text, setText, clearText] = useDraft(`q:${q.id}`, "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const key = sentKey("q", q.id);
+  const m = stateMark(key, !!q.answer, at(key));
   const go = async (p: Payload) => {
     setBusy(true); setErr("");
     const m = await send(p);
@@ -74,8 +78,9 @@ export function QueueCard({ q, send, can }: { q: NonNullable<Twm["decisions_wait
       <div className="meta">{q.q}</div>
       {q.body?.length ? <div className="meta">{q.body.map((b, i) => <div key={i}>{b}</div>)}</div> : null}
       {q.meaning && !q.answer ? <div className="meta"><i>{q.meaning}</i></div> : null}
-      {q.answer ? <div className="ok">{APPLIES}: {q.answer}</div>
-        : waiting(key) ? <div className="meta">{WAIT}</div>
+      <StateLine m={m} />
+      {q.answer ? <div className="meta"><b>Your answer:</b> {q.answer}</div>
+        : m.tone === "sent" ? null
         : can ? (
           <>
             {q.default && <div className="meta">Default: {q.default}</div>}
@@ -93,7 +98,7 @@ export function QueueCard({ q, send, can }: { q: NonNullable<Twm["decisions_wait
 
 /** The open CEO desk set (check-in or long form): one card per question, its reasons one tap away, one Submit. */
 export function DeskCard({ d, send, can }: { d: Desk; send: Sender; can: boolean }) {
-  const { waiting, mark } = useSent();
+  const { waiting, at, mark } = useSent();
   const sid = d.id ?? "";
   const [pick, setPick, clearPick] = useDraft<Record<string, string>>(`desk:${sid}:pick`, {});
   const [note, setNote, clearNote] = useDraft<Record<string, string>>(`desk:${sid}:note`, {});
@@ -112,11 +117,15 @@ export function DeskCard({ d, send, can }: { d: Desk; send: Sender; can: boolean
   };
   return (
     <>
-      <div className="folds">{qs.map((q) => (
-        <Fold key={q.id} title={q.text} open={q.id === first} right={q.answer || waiting(sentKey("d", sid, q.id)) ? "sent" : ready[q.id] ? "ready" : ""}>
+      <div className="folds">{qs.map((q) => {
+        const k = sentKey("d", sid, q.id);
+        const m = stateMark(k, !!q.answer, at(k), ready[q.id] ? { tone: "soon", tag: "Tap Submit", line: "" } : deskDue(d.due));
+        return (
+        <Fold key={q.id} title={q.text} open={q.id === first} mark={m}>
           {q.section && <div className="eyebrow">{q.section}</div>}
-          {q.answer ? <div className="ok">{APPLIES}: {[q.answer.choice, q.answer.note].filter(Boolean).join(". ")}</div>
-            : waiting(sentKey("d", sid, q.id)) ? <div className="meta">{WAIT}</div>
+          <StateLine m={m} />
+          {q.answer ? <div className="meta"><b>Your answer:</b> {[q.answer.choice, q.answer.note].filter(Boolean).join(". ")}</div>
+            : m.tone === "sent" ? null
             : can ? (
               <>
                 <div className="opts">{q.options.map((o) => (
@@ -129,7 +138,8 @@ export function DeskCard({ d, send, can }: { d: Desk; send: Sender; can: boolean
               {q.lean && <div className="need-fact"><b>Lean</b>{q.lean}</div>}
               {q.why && <div className="need-fact"><b>Why</b>{q.why}</div>}
             </details>) : null}
-        </Fold>))}</div>
+        </Fold>);
+      })}</div>
       {open.length > 0 && can && <button className="primary wide" disabled={busy || !Object.keys(ready).length} onClick={() => void submit()}>Submit {Object.keys(ready).length || ""} answer{Object.keys(ready).length === 1 ? "" : "s"}</button>}
       {open.length > 0 && !can && <div className="meta">Connect Dropbox in Settings to answer.</div>}
       {err && <div className="err">{err}</div>}

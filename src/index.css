@@ -212,3 +212,12 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .src-fig > button { display: block; width: 100%; margin-top: 4px; padding: 6px 12px; text-align: left; font-size: 14px; } .src-fig button .meta, .src summary .meta { display: block; font-size: 12px; margin: 0; }
 .src-alone { margin: 0 0 10px; } .src .need-details { border-top: 1px solid var(--line); margin: 0; } .src .need-details > summary { color: var(--ink); justify-content: space-between; padding: 6px 0; }
 .src-text { white-space: pre-wrap; font-size: 14px; padding-bottom: 12px; font-variant-numeric: tabular-nums; } .src-text mark { background: var(--warn); color: #fff; border-radius: 3px; padding: 0 2px; }
+
+/* What a card is doing (lib/status.ts): green accepted, blue sent and not yet accepted, red not taken or late, amber due. */
+.tone-done { --tone: var(--ok); } .tone-sent { --tone: var(--accent); } .tone-bad, .tone-late { --tone: var(--bad); } .tone-soon { --tone: var(--warn); }
+.fold[class*="tone-"] { box-shadow: inset 7px 0 0 var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--card)); }
+.card.need[class*="tone-"] { border-color: var(--tone); border-left-color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--card)); }
+.fold-b > .card.need[class*="tone-"] { background: none; }
+.tag { flex: none; font-size: 12px; font-weight: 700; line-height: 1.2; padding: 4px 9px; border-radius: 999px; background: var(--tone); color: var(--card); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.state { margin: 6px 0; padding: 7px 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--tone) 18%, var(--card)); border: 1px solid var(--tone); }
+.state.banner { margin: 0 0 10px; font-weight: 400; }

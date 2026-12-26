@@ -5,6 +5,7 @@ import Documents from "./Documents.tsx";
 import Fold from "./Fold.tsx";
 import NeedCardRow from "./NeedCard.tsx";
 import { QueueCard, useSent, openDeskQuestions } from "./Answer.tsx";
+import { ageMark, pendingSummary, stateMark } from "./lib/status.ts";
 import type { Sender } from "./Answer.tsx";
 import { sentKey } from "./lib/inbox.ts";
 import { dayLabel } from "./lib/snapshot.ts";
@@ -100,7 +101,7 @@ function TimelineView({ t }: { t?: Timeline12 }) {
 
 /** The TWM tab: what needs him, the open questions, every document, then everything else under Status. */
 export default function TwmView({ t, send, can, needs: all, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
-  const { waiting } = useSent();
+  const { waiting, at } = useSent();
   if (!t.available) return <div className="empty">TWM data isn't available.</div>;
   // While the Sunday long form is open it holds the interview questions, so they are not listed a second time.
   const longForm = !!t.desk?.available && !!t.desk.id?.endsWith("-survey") && openDeskQuestions(t.desk, waiting).length > 0;
@@ -110,21 +111,29 @@ export default function TwmView({ t, send, can, needs: all, now }: { t: Twm; sen
   const queue = t.decisions_waiting ?? [], council = t.decisions_council ?? [];
   const sent = (c: NeedCard) => waiting(sentKey("d", "act", c.id));
   const left = needs.filter((c) => !sent(c)).length + queue.filter((q) => !q.answer && !waiting(sentKey("q", q.id))).length + council.length;
+  const keys = [
+    ...(t.desk?.available ? (t.desk.questions ?? []).filter((q) => !q.answer).map((q) => sentKey("d", t.desk?.id ?? "", q.id)) : []),
+    ...queue.filter((q) => !q.answer).map((q) => sentKey("q", q.id)),
+    ...needs.map((c) => sentKey("d", "act", c.id)),
+  ];
+  const held = pendingSummary(keys.map((k) => [k, at(k)]));
   return (
     <FeedbackCtx.Provider value={{ items: t.feedback ?? [], send, can }}>
       {bad && <p className="err">{t.night?.line}</p>}
       {t.paused && !bad && <p className="err">TWM is paused (kill switch on).</p>}
+      {held.n ? <div className="state banner tone-sent"><b>⏳ {held.n} answer{held.n === 1 ? "" : "s"} sent, not accepted yet.</b> {held.running
+        ? "TWM is running; your computer takes them when that run ends." : "Your computer checks every 15 minutes."}</div> : null}
       <OnYourDesk t={t} send={send} can={can} />
 
       {needs.length + queue.length + council.length ? <>
         <h2>Open questions ({left})</h2>
         <div className="folds">
           {queue.map((q) => (
-            <Fold key={q.id} title={q.q} right={q.answer || waiting(sentKey("q", q.id)) ? "sent" : dayLabel(q.due) || q.due}>
+            <Fold key={q.id} title={q.q} right={dayLabel(q.due) || q.due} mark={stateMark(sentKey("q", q.id), !!q.answer, at(sentKey("q", q.id)), ageMark(q.due, undefined, now))}>
               <QueueCard q={q} send={send} can={can} />
               <Comment file={FEEDBACK_FILES.delivery} where="On your desk" item={t.actions?.items?.find((a) => a.qid === q.id)?.title ?? q.q} />
             </Fold>))}
-          {needs.map((c) => <Fold key={c.id} title={c.title} right={sent(c) ? "sent" : ""}><NeedCardRow c={c} now={now} send={send} can={can} /></Fold>)}
+          {needs.map((c) => <Fold key={c.id} title={c.title} mark={stateMark(sentKey("d", "act", c.id), false, at(sentKey("d", "act", c.id)), ageMark(c.due, c.since, now))}><NeedCardRow c={c} now={now} send={send} can={can} /></Fold>)}
           {council.map((q, i) => <div className="fold-line" key={i}>{q}</div>)}
         </div></> : null}
 

@@ -6,6 +6,7 @@ import type { DeskAction, Twm } from "./lib/snapshot.ts";
 import { DeskCard, openDeskQuestions, useDraft, useSent } from "./Answer.tsx";
 import Comment, { FEEDBACK_FILES } from "./Comment.tsx";
 import Fold from "./Fold.tsx";
+import { ageMark, stateMark } from "./lib/status.ts";
 import { Designs, designDocs } from "./Documents.tsx";
 import type { Sender } from "./Answer.tsx";
 
@@ -48,13 +49,16 @@ function Row({ a, t, send, can }: { a: DeskAction; t: Twm; send: Sender; can: bo
 /** What needs him first: the open check-in, then the other desk items one line each. Documents have their own list and
     queue decisions sit under Open questions. */
 export default function OnYourDesk({ t, send, can }: { t: Twm; send: Sender; can: boolean }) {
-  const { waiting } = useSent();
+  const { waiting, at } = useSent();
   const d = t.actions, desk = t.desk?.available ? t.desk : undefined;
   const open = openDeskQuestions(desk, waiting);
   const asked = new Set((t.decisions_waiting ?? []).map((q) => q.id));
   const rows = (d?.items ?? []).filter((a) => !waiting(sentKey("p", `act:${a.id}`))   // sent from here: it drops off at once
     && !(a.kind === "checkin" && desk?.id === a.set) && !(a.kind === "decision" && asked.has(a.qid)) && !(a.kind === "pdf" && a.pdf));
   const title = desk?.title ?? "Check-in";
+  // With nothing left to answer the set is one line: green only when every answer in it has been accepted.
+  const unaccepted = desk ? (desk.questions ?? []).filter((q) => !q.answer).map((q) => sentKey("d", desk.id ?? "", q.id)) : [];
+  const setMark = unaccepted.length ? stateMark(unaccepted[0], false, at(unaccepted[0])) : stateMark("", true, 0);
   const set = desk && <><DeskCard d={desk} send={send} can={can} /><Comment file={FEEDBACK_FILES.delivery} where="On your desk" item={title} /></>;
   return (
     <>
@@ -63,8 +67,8 @@ export default function OnYourDesk({ t, send, can }: { t: Twm; send: Sender; can
         <>
           <h2>On your desk</h2>
           <div className="folds">
-            {rows.map((a) => <Fold key={a.id} title={a.title} right={dayLabel(a.due) || a.due || (a.nudge && a.waiting_days ? `${a.waiting_days} days` : "")}><Row a={a} t={t} send={send} can={can} /></Fold>)}
-            {desk && !open.length ? <Fold title={title} right="answered">{set}</Fold> : null}
+            {rows.map((a) => <Fold key={a.id} title={a.title} right={dayLabel(a.due) || a.due || (a.nudge && a.waiting_days ? `${a.waiting_days} days` : "")} mark={a.info ? undefined : ageMark(a.due, undefined)}><Row a={a} t={t} send={send} can={can} /></Fold>)}
+            {desk && !open.length ? <Fold title={title} mark={setMark}>{set}</Fold> : null}
           </div>
         </>) : null}
       {!open.length && !rows.length ? <div className="empty">Nothing needs you.</div> : null}

@@ -278,7 +278,7 @@ export interface Snapshot {
   threads: { as_of: string; error: string; needs_you: number; items: Thread[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;
   your_feedback?: { available: boolean; items?: { app: string; text: string; state: string; sent: string }[]; hidden?: number };
-  inbox: { dir: string; accepts: string[]; applied: string[] };
+  inbox: { dir: string; accepts: string[]; applied: string[]; waiting?: { key: string; why: string }[]; refused?: { key: string; why: string; at: string }[] };
 }
 
 export const SUPPORTED_SCHEMA = 1;

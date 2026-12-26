@@ -2,12 +2,13 @@ import { useState } from "react";
 import { itemNote, needAct, sentKey } from "./lib/inbox.ts";
 import { cardFace, phoneLink } from "./lib/snapshot.ts";
 import type { NeedCard, NeedDo } from "./lib/snapshot.ts";
-import { useDraft, useSent } from "./Answer.tsx";
+import { StateLine, useDraft, useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
 import RowActions, { taskKey } from "./RowActions.tsx";
+import { ageMark, stateMark } from "./lib/status.ts";
 import { AskSend, AskThread, SourcePanel, useAskOn } from "./Ask.tsx";
 
-const SENT = "Sent. Bench applies it within 15 minutes.";
+const SENT = "Sent. Bench applies it within 15 minutes.";   // HiddenKinds
 
 /** One thing that waits on Wade, the same shape on every surface (Bench src/needs.py, 2026-12-24): area and status; title;
     what the choice does or asks; what follows. "Details" opens the facts, the source text and the links. The buttons and
@@ -38,16 +39,21 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
   const top = acts.length < 2 ? links.slice(0, 1) : [];    // the thing to open sits beside the button when there is room
   const rest = links.filter((l) => !top.includes(l));
   const done = [actKey, muteKey, taskKey(c)].some((k) => waiting(k) && !(c.last_try && Date.parse(c.last_try.at) + 60000 > at(k)));
+  // Addressed (sent, or refused) is coloured; so is late. Everything else keeps the card's usual amber.
+  const answered = [actKey, muteKey, taskKey(c)].find(waiting) ?? actKey;
+  const m = done ? stateMark(answered, false, at(answered))
+    : c.last_try ? { tone: "bad" as const, tag: "Not taken", line: "" } : stateMark(actKey, false, at(actKey), ageMark(c.due, c.since, now));
   const more = !!(f.facts.length || c.doc || rest.length || f.text || c.withheld || c.mute);
   return (
-    <div className={`card need${c.private ? " private" : ""}`}>
-      <div className="need-area"><b>{f.area}</b><span>{f.status}</span></div>
+    <div className={`card need${c.private ? " private" : ""}${m.tone ? ` tone-${m.tone}` : ""}`}>
+      <div className="need-area"><b>{f.area}</b>{m.tag ? <span className="tag">{m.tag}</span> : <span>{f.status}</span>}</div>
       <div className="t">{c.title}</div>
       {c.steps?.length && !f.does ? <ol className="need-steps">{c.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : f.does ? <div className="need-does">{f.does}</div> : null}
       {c.then ? <div className="need-then"><b>Then:</b> {c.then}</div> : null}
       {c.decided && <div className="meta warn">You chose “{c.decided.label}” on {c.decided.at}; it is still listed.</div>}
       {c.last_try && <div className="err">“{c.last_try.label}” did not go through ({c.last_try.at}): {c.last_try.message}</div>}
-      {done ? <div className="meta">{SENT}</div> : (
+      {done || m.tone === "bad" ? <StateLine m={m} /> : null}
+      {done ? null : (
         <>
           {typed && can ? <textarea className="ans" rows={3} maxLength={1000} value={note} onChange={(ev) => setNote(ev.target.value)} aria-label="Your answer"
             placeholder="Your answer" /> : null}

@@ -1,3 +1,4 @@
+import { setInboxMarks } from "./lib/status.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SNAPSHOT_PATH } from "./config.ts";
 import { resetApp } from "./Boundary.tsx";
@@ -75,6 +76,7 @@ const HkCard = ({ h }: { h: Housekeeping }) => (
   </>
 );
 function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t: Tab) => void }) {
+  setInboxMarks(s.inbox);                 // before any card draws: what Bench holds or refused
   if (tab === "state") return <StateView s={s} now={now} />;
   if (tab === "today") return <TodayView s={s} now={now} send={sendAnswer} can={isConnected()} go={go} />;
   if (tab === "deck") return s.deck.length ? <>{s.deck.map((c) => <CardRow key={c.id} c={c} />)}</> : <Empty text="Deck is clear." />;

@@ -23,8 +23,8 @@ import UndoBar from "./UndoBar.tsx";
 
 type Tab = "today" | "deck" | "week" | "school" | "twm" | "threads" | "state" | "more";
 /** The bar at the bottom (Wade 12-25). What he opens less often is one tap further, under More. */
-const BAR: [Tab, string][] = [["today", "Today"], ["week", "Week"], ["twm", "TWM"], ["school", "School"], ["more", "More"]];
-const UNDER_MORE: [Tab, string][] = [["state", "State"], ["threads", "Projects"], ["deck", "Deck"]];
+const BAR: [Tab, string][] = [["today", "Today"], ["threads", "Projects"], ["twm", "TWM"], ["school", "School"], ["more", "More"]];
+const UNDER_MORE: [Tab, string][] = [["state", "State"], ["week", "Week"], ["deck", "Deck"]];
 const TABS = [...BAR, ...UNDER_MORE];
 
 const readCached = (): Snapshot | null => {

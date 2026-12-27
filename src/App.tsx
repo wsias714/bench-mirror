@@ -7,6 +7,7 @@ import {
   describeError, dropboxRemote, finishAuthFromUrl, finishAuthWithCode, getAppKey,
   isAuthError, isConnected, setAppKey, signOut, startAuth,
 } from "./lib/dropbox.ts";
+import { outbox } from "./lib/sendAnswer.ts";
 import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
 import { localTime, parseSnapshot, pill, tabBadge } from "./lib/snapshot.ts";
@@ -199,7 +200,7 @@ export default function App() {
       <UndoBar />
       {adding && <QuickAddSheet onClose={() => setAdding(false)} />}
       {sheet && <Settings fb={snap?.your_feedback} onClose={() => setSheet(false)} onChange={() => { setConnected(isConnected()); void load(); }}
-        onForget={() => { setSnap(null); setConnected(false); setError(""); setSheet(false); }} />}
+        onForget={() => window.location.reload()} />}
     </div>
   );
 }
@@ -254,7 +255,10 @@ function Settings({ fb, onClose, onChange, onForget }: { fb?: Snapshot["your_fee
     try { setAuthUrl(await startAuth(true)); } catch (e) { setMsg(describeError(e)); }
   };
   const forget = async () => {
+    const waiting = outbox.list().length;
+    if (waiting && !window.confirm(`${waiting} tap${waiting === 1 ? " has" : "s have"} not been sent and will be erased. Sign out anyway?`)) return;
     setMsg("Signing out…");
+    outbox.clear();
     await signOut();
     onForget();
   };

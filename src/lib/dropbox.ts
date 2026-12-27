@@ -3,6 +3,7 @@ import { DEFAULT_DROPBOX_APP_KEY } from "../config.ts";
 import type { Remote, RemoteFile } from "./remote.ts";
 import { summary } from "./dbxerr.ts";
 import type { DbxError } from "./dbxerr.ts";
+import { dropOwnCopy, ours } from "./forget.ts";
 export { describeError, isAuthError, isScopeError } from "./dbxerr.ts";
 
 /* Dropbox adapter: OAuth PKCE (no secret anywhere), refresh-token based, scoped by the
@@ -58,14 +59,9 @@ export async function signOut(): Promise<void> {
     /* offline or already revoked: still wipe locally; revoke from dropbox.com/account/connected_apps */
   }
   try {
-    for (const k of Object.values(K)) put(k, null);
-    window.localStorage.removeItem("bm-snapshot");
-    window.localStorage.removeItem("bm-tab");
-    window.localStorage.removeItem("bm-outbox");
-    for (const k of ["bm-money", "bm-money-draft", "bm-money-sent", "bm-money-tab", "bm-asks"]) window.localStorage.removeItem(k);
+    for (const k of Object.keys(window.localStorage)) if (ours(k)) window.localStorage.removeItem(k);
     window.sessionStorage.clear();
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister();
-    for (const c of (await caches?.keys?.()) ?? []) await caches.delete(c);
+    await dropOwnCopy();
   } catch {
     /* best effort */
   }

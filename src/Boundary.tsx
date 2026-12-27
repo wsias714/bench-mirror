@@ -1,13 +1,13 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
 import { clearCached } from "./lib/store.ts";
+import { dropOwnCopy } from "./lib/forget.ts";
 
 /** Reset without losing the Dropbox connection: clears the cached snapshot and the service worker. */
 export async function resetApp() {
   try {
     clearCached();
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister();
-    for (const k of (await caches?.keys?.()) ?? []) await caches.delete(k);
+    await dropOwnCopy();
   } catch {
     /* best effort */
   }

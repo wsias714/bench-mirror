@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HOLD_MS, createOutbox, heldLabel } from "./outbox.ts";
-import { itemNote, rowDone, rowLater } from "./inbox.ts";
+import { itemNote, quickAdd, quickUndo, rowDone, rowLater } from "./inbox.ts";
 import type { Payload } from "./inbox.ts";
 
 const at = new Date("2026-10-28T20:00:00Z");
@@ -93,4 +93,20 @@ test("the Undo line names the tap; a kind it does not know still reads", () => {
   assert.equal(heldLabel(B), "Later, 10/31");
   assert.equal(heldLabel(itemNote("abcdef0123", "x")), "Comment");
   assert.equal(heldLabel({ kind: "something_new" } as unknown as Payload), "Sent");
+});
+
+test("a take-back never reaches Bench before the add it takes back", async () => {
+  let fail = true;
+  const r = rig(async (p) => { if (fail && p.kind === "quick_add" && !p.undo) throw new Error("no signal"); });
+  const add = quickAdd("made-up task", "", "", at, "33333333-2222-3333-4444-555555555555");
+  r.box.hold(add);
+  await r.go(HOLD_MS + 100);
+  r.box.hold(B);                       // something else is not held up
+  await r.go(HOLD_MS + 100);
+  assert.deepEqual(r.sent, [B.id]);
+  fail = false;
+  const undo = quickUndo(add.id, at, "44444444-2222-3333-4444-555555555555");
+  r.box.hold(undo);
+  await r.go(HOLD_MS + 100);
+  assert.deepEqual(r.sent, [B.id, add.id, undo.id]);
 });

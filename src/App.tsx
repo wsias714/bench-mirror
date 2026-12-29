@@ -12,7 +12,7 @@ import { loadCached, saveCached } from "./lib/store.ts";
 import { startTab } from "./lib/tabs.ts";
 import { localTime, parseSnapshot, pill, tabBadge } from "./lib/snapshot.ts";
 import type { Card, Housekeeping, PassRow, Snapshot, Thread } from "./lib/snapshot.ts";
-import HomeschoolView from "./Homeschool.tsx";
+import SchoolView from "./School.tsx";
 import TwmView from "./Twm.tsx";
 import StateView from "./State.tsx";
 import TodayView, { Empty, WeekView, shortDate } from "./Today.tsx";
@@ -83,7 +83,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
   if (tab === "today") return <TodayView s={s} now={now} send={sendAnswer} can={isConnected()} go={go} />;
   if (tab === "deck") return s.deck.length ? <>{s.deck.map((c) => <CardRow key={c.id} c={c} />)}</> : <Empty text="Deck is clear." />;
   if (tab === "week") return <WeekView s={s} now={now} send={sendAnswer} can={isConnected()} />;
-  if (tab === "school") return <HomeschoolView h={s.homeschool} send={sendAnswer} can={isConnected()} />;
+  if (tab === "school") return <SchoolView h={s.homeschool} send={sendAnswer} can={isConnected()} now={now} />;
   if (tab === "threads") {
     const t = s.threads;
     return (

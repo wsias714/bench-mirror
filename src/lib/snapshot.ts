@@ -113,8 +113,34 @@ export interface HsAttachEntry { id: string; date: string; type: string; program
 export interface HsAttach { items: { id: string; subject: string; date: string; entries: HsAttachEntry[] }[]; more: number }
 /** One book or movie that has (or is about to have) a worksheet. Bench's registry (config/homeschool_media.json); read-only here. */
 export interface HsMediaItem { kind: "book" | "movie"; title: string; creator: string; date: string; note: string }
+/** The school year (Bench src/school_view.py): periods with each child's samples and report, dated events, logged days,
+    classes and documents. A document is on the phone (app folder school/<id>.pdf) when `here`; else `url` opens Drive. */
+export interface SchoolSample { subject: string; date: string; where: "sent" | "ready"; doc: string; problem: string }
+export interface SchoolKid {
+  name: string; missing: string[]; minutes: number; days: number; entries: number;
+  subjects: { subject: string; minutes: number; target: number }[];
+  samples: SchoolSample[]; report: { date: string; where: "sent" | "ready"; doc: string } | null;
+}
+export interface SchoolPeriod {
+  id: string; label: string; start: string; end: string; state: "sent" | "now" | "open" | "next" | "later";
+  school_days: number; school_days_left: number; due: string; need: number;
+  meeting: { date: string; time: string } | null; folder_url: string; log_url: string; kids: SchoolKid[];
+}
+export interface SchoolEvent { date: string; end: string; kind: "period" | "due" | "meeting" | "off" | "note" | "trip" | "class"; title: string }
+export interface SchoolItem { title: string; minutes: number; subjects: string[]; who: string; sample: boolean; state: "booked" | "check" | "done" }
+export interface SchoolDoc {
+  id: string; kind: "sample" | "report" | "school" | "school_folder"; lp: string; child: string; subject: string;
+  date: string; title: string; url: string; here: boolean;
+}
+export interface SchoolYear {
+  today: string; phase: { kind: string; label: string; until: string };
+  periods: SchoolPeriod[]; events: SchoolEvent[]; days: Record<string, { sample: boolean; items: SchoolItem[] }>;
+  classes: { name: string; day: string; time: string; next: string; last: string; left: number }[];
+  docs: SchoolDoc[]; worksheets?: { child: string; url: string; files: number }[]; upload_url: string; problems: string[];
+}
 export interface Homeschool {
   available: boolean;
+  school?: SchoolYear | null;
   media?: HsMediaItem[] | null;
   attach?: HsAttach | null;
   lp?: { label: string; start: string; end: string; elapsed_days: number; total_days: number } | null;

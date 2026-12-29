@@ -1,17 +1,16 @@
+/* Pieces of the School screens that show what Bench already published: subject bars, the entry list, books and movies,
+   and the school-facing LP report. */
 import { useState } from "react";
-import { agoLabel } from "./lib/snapshot.ts";
 import type { Homeschool, HsMediaItem, HsRecord, HsSubject, LpReport } from "./lib/snapshot.ts";
-import SubmitLpCard from "./SubmitLp.tsx";
-import MapWorksheets from "./MapWorksheets.tsx";
 import YearChart from "./YearChart.tsx";
-import type { Sender } from "./Answer.tsx";
-import { PACE_TEXT, bar, hours, mediaGroups, pace, syncState } from "./lib/homeschool.ts";
+import { plain } from "./lib/school.ts";
+import { PACE_TEXT, bar, hours, mediaGroups, pace } from "./lib/homeschool.ts";
 
 const SHORT: Record<string, string> = { "Language Arts": "Lang. Arts", "Social Studies": "Soc. Studies", "Physical Education": "P.E.", "Social-Emotional": "Soc-Emo" };
-const short = (s: string) => SHORT[s] ?? s;
-const md = (iso: string) => (iso ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}` : "");
+export const short = (s: string) => SHORT[s] ?? s;
+export const md = (iso: string) => (iso ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}` : "");
 
-function Subject({ r }: { r: HsSubject }) {
+export function Subject({ r }: { r: HsSubject }) {
   const b = bar(r), p = pace(r);
   return (
     <div className="hs-row">
@@ -51,18 +50,18 @@ function Record({ r }: { r: HsRecord }) {
 }
 
 /** Every book and movie that has had a worksheet (Bench feedback 070d5afc). Read-only: Bench owns the list. */
-function MediaList({ items }: { items: HsMediaItem[] }) {
+export function MediaList({ items }: { items: HsMediaItem[] }) {
   const g = mediaGroups(items);
   const group = (label: string, rows: HsMediaItem[]) => rows.length ? (
     <div key={label}>
       <div className="t">{label} · {rows.length}</div>
       {rows.map((m, i) => <div className="hs-rec-head" style={{ gridTemplateColumns: "44px 1fr" }} key={`${m.title}-${i}`}>
         <span className="hs-rec-date">{m.date ? md(m.date) : "next"}</span>
-        <span>{m.title}{m.creator ? <span className="meta"> {m.creator}</span> : null}{m.note ? <span className="meta"> · {m.note}</span> : null}</span>
+        <span>{m.title}{m.creator ? <span className="meta"> {m.creator}</span> : null}{m.note ? <span className="meta"> · {plain(m.note)}</span> : null}</span>
       </div>)}
     </div>) : null;
   return <>
-    <h2>Books &amp; movies with a worksheet</h2>
+    <h2>Books &amp; movies</h2>
     <div className="card">{group("Movies", g.movies)}{group("Books", g.books)}</div>
   </>;
 }
@@ -77,8 +76,8 @@ const TAG_COLORS: Record<string, string> = {
 const tagColor = (subject: string) => TAG_COLORS[subject] ?? "#64748b";
 const showSample = (n: number) => document.getElementById(`lp-sample-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 
-/** The school-facing LP report, phone-sized: what Suncoast gets, per student, with names masked by Bench. */
-function LpReportView({ r }: { r: LpReport }) {
+/** The school-facing LP report, phone-sized: what the school gets, per student, with names masked by Bench. */
+export function LpReportView({ r }: { r: LpReport }) {
   const [i, setI] = useState(0);
   const [log, setLog] = useState(false);
   const st = r.students[Math.min(i, r.students.length - 1)];
@@ -123,90 +122,17 @@ function LpReportView({ r }: { r: LpReport }) {
   );
 }
 
-/** The desktop Homeschool tab, phone-sized and no child names or file names reach this view; entry text is masked by Bench before it is published. */
-export default function HomeschoolView({ h, send, can }: { h?: Homeschool; send: Sender; can: boolean }) {
-  const [wk, setWk] = useState(false);
+/** Every entry of the current period with the desktop's filters. */
+export function Records({ r }: { r: NonNullable<Homeschool["records"]> }) {
   const [filter, setFilter] = useState<Filter>("all");
-  if (!h) return <div className="empty">School arrives with the next Bench update (within 15 minutes).</div>;
-  if (!h.available) return <div className="empty">Homeschool data isn't available right now.</div>;
-  const lp = h.lp, ws = h.work_samples, d = h.drive, w = h.week;
-  const ss = syncState(h.sync);
-  const dayPct = lp && lp.total_days ? Math.round((100 * lp.elapsed_days) / lp.total_days) : 0;
-  return (
-    <>
-      <div className="card">
-        <div className="t">{lp?.label ?? "Between learning periods"}</div>
-        {!lp && <div className="meta">Progress, samples and entries come back when the next one starts.</div>}
-        {lp && <>
-          <div className="meta">{md(lp.start)} – {md(lp.end)} · day {lp.elapsed_days} of {lp.total_days}</div>
-          <div className="hs-track"><i className="hs-done" style={{ width: `${dayPct}%` }} /></div>
-        </>}
-        <div className="grid3">
-          {lp && <div><b>{ws ? `${ws.have} / ${ws.required}` : "?"}</b><span>work samples</span></div>}
-          <div><b>{w?.pending ?? 0}</b><span>to confirm</span></div>
-          <div><b>{w?.pct ?? 0}%</b><span>this week</span></div>
-        </div>
-        <div className="meta"><span className={`sync ${ss.kind}`}><i className="dot" />{ss.kind === "none" ? "Asana sync hasn't reported yet" : `Asana synced ${agoLabel(ss.min)}`}</span>
-          {h.sync && h.sync.added > 0 ? ` · ${h.sync.added} new` : ""}{h.sync?.skipped ? ` · skipped: ${h.sync.skipped}` : ""}</div>
-      </div>
-
-      {/* No learning period today (a school break): nothing is due, so no "0 of 2 required" and no empty progress. */}
-      {lp && <><h2>Learning period progress</h2>
-      <div className="card">
-        {h.lp_subjects?.length ? h.lp_subjects.map((r) => <Subject key={r.subject} r={r} />) : <div className="meta">No minutes logged yet.</div>}
-        <div className="tl-key"><span className="hs-key done" />logged <span className="hs-key plan" />scheduled <span className="hs-key tick" />steady pace by today</div>
-      </div></>}
-
-      <h2>Work samples &amp; Drive</h2>
-      <div className="card">
-        {lp && ws && <div className="t">{ws.have} of {ws.required} required samples attached</div>}
-        {lp && ws?.by_subject.length ? <div className="meta">{ws.by_subject.map((x) => `${short(x.subject)} ${x.n}`).join(" · ")}</div> : null}
-        {d ? <>
-          <div className="grid3">
-            <div><b>{d.files}</b><span>files in Drive</span></div>
-            <div><b>{d.linked}</b><span>linked</span></div>
-            <div><b className={d.unmatched ? "bad" : ""}>{d.unmatched}</b><span>unmatched</span></div>
-          </div>
-          {d.by_subject.map((x) => <div className="meta" key={x.subject}>{short(x.subject)}: {x.files} file{x.files === 1 ? "" : "s"}, {x.unmatched} unmatched</div>)}
-          {d.undated ? <div className="meta">{d.undated} file{d.undated === 1 ? "" : "s"} with no date in the name</div> : null}
-          <div className="meta">Drive listing {d.listing_age_min == null ? "age unknown" : agoLabel(d.listing_age_min)}. Unmatched files are waiting for a worksheet entry on the same day and subject.</div>
-        </> : <div className="meta">Drive mapping isn't available.</div>}
-      </div>
-
-      {h.attach?.items.length ? <MapWorksheets a={h.attach} send={send} can={can} /> : null}
-
-      {h.submit && <SubmitLpCard s={h.submit} send={send} can={can} />}
-
-      {h.media?.length ? <MediaList items={h.media} /> : null}
-
-      {h.lp_report && h.lp_report.students.length > 0 && <LpReportView r={h.lp_report} />}
-
-      {h.records && (lp || h.records.total > 0) && <>
-        <h2>All entries this period · {h.records.total}</h2>
-        <div className="hs-filters" role="group" aria-label="Filter entries">
-          {FILTERS.map(([k, label]) => <button key={k} className={filter === k ? "on" : ""} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}
-        </div>
-        <div className="card">
-          {(() => {
-            const rows = h.records!.rows.filter((r) => inFilter(r, filter));
-            return rows.length ? rows.map((r, i) => <Record key={`${r.date}-${i}`} r={r} />) : <div className="meta">Nothing in this view.</div>;
-          })()}
-          {h.records.total > h.records.rows.length ? <div className="meta">Showing the newest {h.records.rows.length} of {h.records.total}.</div> : null}
-        </div>
-      </>}
-
-      {w && <>
-        <h2>This week · {md(w.start)} – {md(w.end)}</h2>
-        <div className="hs-days">
-          {w.days.map((x) => (
-            <div key={x.date} className={`hs-day${x.pending ? " pend" : ""}`}>
-              <b>{x.weekday}</b><span>{x.total ? `${x.confirmed}/${x.total}` : "–"}</span>{x.work_sample ? <i className="dot ws" title="work sample" /> : <i />}
-            </div>))}
-        </div>
-        <div className="meta">Confirmed / planned per day. Amber means something needs confirming on the desktop.</div>
-        <button className="link" onClick={() => setWk(!wk)} aria-expanded={wk}>{wk ? "Hide" : "Show"} weekly minutes by subject</button>
-        {wk && <div className="card">{w.subjects.map((r) => <Subject key={r.subject} r={r} />)}</div>}
-      </>}
-    </>
-  );
+  const rows = r.rows.filter((x) => inFilter(x, filter));
+  return <>
+    <div className="hs-filters" role="group" aria-label="Filter entries">
+      {FILTERS.map(([k, label]) => <button key={k} className={filter === k ? "on" : ""} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}
+    </div>
+    <div className="card">
+      {rows.length ? rows.map((x, i) => <Record key={`${x.date}-${i}`} r={x} />) : <div className="meta">Nothing in this view.</div>}
+      {r.total > r.rows.length ? <div className="meta">Showing the newest {r.rows.length} of {r.total}.</div> : null}
+    </div>
+  </>;
 }

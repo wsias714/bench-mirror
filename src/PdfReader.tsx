@@ -51,8 +51,9 @@ function Page({ pdf, n, width, ratio, root }: { pdf: PDFDocumentProxy; n: number
   );
 }
 
-/** One PDF from the app folder's desk/, full screen: every page, zoom, Back closes it. `children` sit after the last page. */
-export default function PdfReader({ id, title, onClose, children }: { id: string; title: string; onClose: () => void; children?: ReactNode }) {
+/** One PDF from the app folder (desk/, or school/ for School documents), full screen: every page, zoom, Back closes it.
+    `children` sit after the last page. */
+export default function PdfReader({ id, title, onClose, children, dir = "desk" }: { id: string; title: string; onClose: () => void; children?: ReactNode; dir?: "desk" | "school" }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -78,7 +79,7 @@ export default function PdfReader({ id, title, onClose, children }: { id: string
     const worker = new PdfWorker();
     void (async () => {
       try {
-        const blob = await dropboxRemote().readBlob?.(`/desk/${id}.pdf`);
+        const blob = await dropboxRemote().readBlob?.(`/${dir}/${id}.pdf`);
         if (!live) return;
         if (!blob) { setErr("This document isn't on the phone yet. Bench copies it within 15 minutes."); return; }
         GlobalWorkerOptions.workerPort = worker;
@@ -88,7 +89,7 @@ export default function PdfReader({ id, title, onClose, children }: { id: string
       } catch (e) { if (live) setErr(/fetch|network|load failed/i.test(describeError(e)) ? "No connection. Documents need one to open." : describeError(e)); }
     })();
     return () => { live = false; void doc?.loadingTask.destroy(); worker.terminate(); };
-  }, [id]);
+  }, [id, dir]);
 
   useEffect(() => {
     if (!root) return;

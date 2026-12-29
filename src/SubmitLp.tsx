@@ -13,6 +13,7 @@ const lastText = (l: NonNullable<LpSubmit["last"]>) =>
 /** Pick the work samples, see the checklist, then confirm. Bench runs the same checks again before it places
     anything in the school's folder, so a stale phone screen cannot submit something that no longer passes. */
 export default function SubmitLpCard({ s, send, can }: { s: LpSubmit; send: Sender; can: boolean }) {
+  const lp = s.lp.replace(/^LP\s*/, "LP ");
   const { waiting, mark } = useSent();
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,7 +29,7 @@ export default function SubmitLpCard({ s, send, can }: { s: LpSubmit; send: Send
   const failing = s.checks.filter((c) => !c.ok);
   return (
     <>
-      <h2>Submit {s.lp} to the school</h2>
+      <h2>Submit {lp} to the school</h2>
       {s.mapping_count ? <div className="meta">{s.mapping_count} log item{s.mapping_count === 1 ? "" : "s"} the matcher could not place; see the Homeschool tab on the desktop.</div> : null}
       {s.last && <div className="meta">Last attempt: {lastText(s.last)}</div>}
       <div className="card">

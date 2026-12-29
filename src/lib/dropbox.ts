@@ -118,7 +118,7 @@ export function dropboxRemote(): Remote {
       await dbx.filesUpload({ path, contents: new Blob([text], { type: "application/json" }), mode: { ".tag": "add" }, autorename: false, mute: true });
     },
     async readBlob(path): Promise<Blob | null> {
-      if (!path.startsWith("/desk/")) throw new Error("Only /desk/ files can be opened as a document.");
+      if (!path.startsWith("/desk/") && !path.startsWith("/school/")) throw new Error("Only /desk/ and /school/ files can be opened as a document.");
       try {
         const res = await dbx.filesDownload({ path });
         const blob = (res.result as unknown as { fileBlob: Blob }).fileBlob;

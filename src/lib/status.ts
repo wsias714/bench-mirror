@@ -1,6 +1,8 @@
 /* What a card he answered is doing now, and how old an unanswered one is (Wade 2026-12-25: "make it much more clear what was
    already accepted ... what is addressed vs not yet or what is getting very stale or behind"). Sent = it left this phone;
    accepted = Bench has written it where it is read; not taken = Bench refused it. */
+import type { Snapshot } from "./snapshot.ts";
+
 export interface InboxMarks { waiting?: { key: string; why: string }[]; refused?: { key: string; why: string; at: string }[] }
 export type Tone = "" | "done" | "sent" | "bad" | "late" | "soon";
 export interface Mark { tone: Tone; tag: string; line: string }
@@ -26,6 +28,18 @@ const daysFromNow = (iso: string | undefined, now: number): number | null => {
   const t = new Date(now);
   return dayNo(+x[1], +x[2] - 1, +x[3]) - dayNo(t.getFullYear(), t.getMonth(), t.getDate());
 };
+
+/** The snapshot with every "in 2 days" counted from this phone's date, not from the day Bench wrote it: a copy from last
+    night, or one read offline, must not call today's deadline "tomorrow". Without a due date Bench's count stays. */
+export function onThisDay<T extends Pick<Snapshot, "today" | "week" | "state" | "needs">>(s: T, now = Date.now()): T {
+  const day = <E extends { due: string; days: number | null }>(e: E): E => ({ ...e, days: e.days === null ? null : daysFromNow(e.due, now) ?? e.days });
+  const { state, needs } = s;
+  return {
+    ...s, week: s.week.map(day), today: { ...s.today, top: s.today.top.map(day), outstanding: s.today.outstanding.map(day) },
+    ...(state?.rows ? { state: { ...state, rows: state.rows.map((r) => (r.next ? { ...r, next: day(r.next) } : r)) } } : {}),
+    ...(needs?.items ? { needs: { ...needs, items: needs.items.map((c) => ((daysFromNow(c.due, now) ?? 1) <= 0 ? { ...c, due_now: true } : c)) } } : {}),
+  };
+}
 
 /** Unanswered: late, due today, or listed for a week or more. */
 export function ageMark(due: string | undefined, since: string | undefined, now = Date.now()): Mark {

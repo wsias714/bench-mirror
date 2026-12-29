@@ -1,5 +1,5 @@
 import Projects from "./Projects.tsx";
-import { setInboxMarks } from "./lib/status.ts";
+import { onThisDay, setInboxMarks } from "./lib/status.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SNAPSHOT_PATH } from "./config.ts";
 import { resetApp } from "./Boundary.tsx";
@@ -196,7 +196,7 @@ export default function App() {
           return <button key={k} aria-current={on ? "page" : undefined} className={on ? "on" : ""} onClick={() => pick(k)}>{label}{n ? <sup>{n}</sup> : null}</button>;
         })}
       </nav>
-      {tab === "more" ? <MoreView snap={snap} go={pick} settings={() => setSheet(true)} /> : snap ? <Body tab={tab} s={snap} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
+      {tab === "more" ? <MoreView snap={snap} go={pick} settings={() => setSheet(true)} /> : snap ? <Body tab={tab} s={onThisDay(snap, now)} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
       <UndoBar />
       {adding && <QuickAddSheet onClose={() => setAdding(false)} />}
       {sheet && <Settings fb={snap?.your_feedback} onClose={() => setSheet(false)} onChange={() => { setConnected(isConnected()); void load(); }}

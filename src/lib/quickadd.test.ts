@@ -34,11 +34,12 @@ test("a change and an undo show until Bench has done them, and a refused change 
   assert.equal(addedRows([filed], [ch], t + 2 * 3600e3)[0].busy, "");
 });
 
-test("the place line says what was only a default, and news leaves Today after three hours", () => {
+test("the place line says what was only a default, and only his own new task is on Today, for ten minutes", () => {
   assert.equal(placeLine(filed), "House · due Fri, Oct 30 (no day given)");
-  const [r] = addedRows([filed], [], t);
-  assert.equal(isNews(r, t), true);
-  assert.equal(isNews(r, t + 4 * 3600e3), false);
+  const [r] = addedRows([filed], [], t), mine = new Set([ID]);
+  assert.equal(isNews(r, mine, t), true);
+  assert.equal(isNews(r, mine, t + 11 * 60e3), false);
+  assert.equal(isNews(r, new Set(), t), false);
 });
 
 test("an older Bench, or a broken file, has no added tasks", () => {

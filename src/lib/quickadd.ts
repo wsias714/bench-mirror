@@ -41,8 +41,10 @@ export function addedRows(have: Added[], sent: QuickPayload[], now = Date.now())
   return [...fresh, ...old].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-/** On Today only while it is news: not finished, refused, or filed in the last three hours. The "+" box lists the rest. */
-export const isNews = (r: AddedRow, now = Date.now()): boolean => !!r.busy || age(r.at, now) < (r.state === "refused" ? 24 : 3) * HOUR;
+/** On Today only what this phone typed, while it is news: not finished, refused, or filed in the last ten minutes. A task
+    something else added sits in the lists by its date (Wade 12-30); the "+" box lists the last two days. */
+export const isNews = (r: AddedRow, mine: ReadonlySet<string>, now = Date.now()): boolean =>
+  mine.has(r.id) && (!!r.busy || age(r.at, now) < (r.state === "refused" ? 24 * HOUR : HOUR / 6));
 
 /** "House · Fri, Jan 1", with what was only a default said. */
 export function placeLine(r: Added): string {

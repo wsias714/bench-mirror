@@ -6,7 +6,17 @@ import { sendAnswer } from "./lib/sendAnswer.ts";
 import { useDraft } from "./Answer.tsx";
 import { addSent, useAdded } from "./Ask.tsx";
 
-const post = async (p: QuickPayload) => { const m = await sendAnswer(p); if (!m) addSent(p); return m; };
+/* The ids this phone typed: only those show on Today while new. */
+const MINE = "bm-mine";
+const mine = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(MINE) || "[]") as string[]); } catch { return new Set(); } };
+const post = async (p: QuickPayload) => {
+  const m = await sendAnswer(p);
+  if (!m) {
+    addSent(p);
+    if (!p.of) try { localStorage.setItem(MINE, JSON.stringify([...mine(), p.id].slice(-20))); } catch { /* it just sits by its date */ }
+  }
+  return m;
+};
 
 /** Area and day beside each other. Left alone on a new task, Bench reads them from the words. */
 function Place({ area, due, fixed, set }: { area: string; due: string; fixed?: boolean; set: (area: string, due: string) => void }) {
@@ -54,7 +64,7 @@ const useRows = () => { const { added, sent } = useAdded(); return addedRows(add
 
 /** On Today: what was just added. */
 export function JustAdded() {
-  const rows = useRows().filter((r) => isNews(r));
+  const own = mine(), rows = useRows().filter((r) => isNews(r, own));
   return rows.length ? <section><h2>Just added</h2>{rows.map((r) => <Row key={r.id} r={r} />)}</section> : null;
 }
 

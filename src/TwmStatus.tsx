@@ -49,7 +49,7 @@ export default function TwmStatus({ t, b }: { t: Twm; b: TwmBrief }) {
   const planRow = (r: TwmBrief["two_weeks"][number]): ReactNode => {
     const full = t.delivery?.next14?.[r.i];
     return (
-      <Row key={r.i} bar={r.status === "late" ? "bad" : r.status === "at risk" ? "due" : ""} age={[r.when.slice(0, 3), r.when.slice(4)]} title={r.head}
+      <Row key={r.i} bar={r.status === "late" ? "bad" : r.status === "at risk" ? "due" : ""} age={[r.when.slice(0, 3), r.when.slice(4)]} title={r.head} order={{ kind: "plan", id: r.head, who: r.who }}
         meta={<>{r.you ? <b>You</b> : r.who}{r.was ? `, first due ${r.was}` : ""}</>}>
         {full ? <>
           <p className="tw-rest">{full.c1}</p>
@@ -81,11 +81,11 @@ export default function TwmStatus({ t, b }: { t: Twm; b: TwmBrief }) {
         <Head t="Built last night" r={b.night.built.length ? "in the app now" : ""} />
         <div className="folds">
           {b.night.built.map((x, i) => (
-            <Row key={i} bar="ok" title={x.title} meta={x.area}><p className="tw-rest">{x.line}</p>
+            <Row key={i} bar="ok" title={x.title} meta={x.area} order={{ kind: "built", id: x.title, detail: x.line, who: x.area }}><p className="tw-rest">{x.line}</p>
               <div className="meta">A comment changes what TWM does next; last night's build stays.</div>
               <Comment file={FEEDBACK_FILES.delivery} where="Last night" item={x.title} /></Row>))}
           {b.night.dropped.map((x, i) => (
-            <Row key={`d${i}`} bar="bad" title={x.title} meta={`Dropped. ${x.why}`}><p className="tw-rest">{x.line}</p>
+            <Row key={`d${i}`} bar="bad" title={x.title} meta={`Dropped. ${x.why}`} order={{ kind: "drop", id: x.title, detail: `${x.line} Dropped: ${x.why}`, who: x.area }}><p className="tw-rest">{x.line}</p>
               <Comment file={FEEDBACK_FILES.delivery} where="Last night" item={x.title} /></Row>))}
         </div></> : null}
 
@@ -120,7 +120,7 @@ export default function TwmStatus({ t, b }: { t: Twm; b: TwmBrief }) {
       {t.delivery?.roadblocks?.length ? <>
         <Head t="In the way" r={b.plan_written ? `as of ${shortDay(b.plan_written)}` : ""} />
         <Folded what="roadblocks" rows={t.delivery.roadblocks.map((r) => (
-          <Row key={r.n} bar="bad" title={r.title}>
+          <Row key={r.n} bar="bad" title={r.title} order={{ kind: "road", id: r.title, detail: r.lines.map((l) => l.text).join(" ") }}>
             {r.lines.map((l, i) => <p className="tw-rest" key={i} style={{ marginLeft: l.depth > 1 ? 10 : 0 }}>{l.text}</p>)}
             <Comment file={FEEDBACK_FILES.delivery} where="Roadblocks" item={r.title} />
           </Row>))} /></> : null}

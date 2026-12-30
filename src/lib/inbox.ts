@@ -6,9 +6,16 @@ import type { Remote } from "./remote.ts";
 /** The only folder the phone ever writes into. */
 export const INBOX_DIR = "/inbox";
 
+export type OrderAgent = "cto" | "cio" | "cmo" | "coo";
+/** The card an order was sent from, so TWM knows which one he means. */
+export interface OrderCard { kind: string; key: string; title: string; detail: string }
+
 export type Payload =
   | { v: 1; id: string; kind: "twm_queue"; created: string; qid: string; answer: string }
   | { v: 1; id: string; kind: "twm_queue"; created: string; qid: string; accept_default: true }
+  | { v: 1; id: string; kind: "twm_order_new"; created: string; agent: OrderAgent; text: string; card: OrderCard | null }
+  | { v: 1; id: string; kind: "twm_order_edit"; created: string; order: string; agent: OrderAgent; text: string }
+  | { v: 1; id: string; kind: "twm_order_delete"; created: string; order: string }
   | { v: 1; id: string; kind: "twm_feedback"; created: string; file: string; where: string; item: string; text: string }
   | { v: 1; id: string; kind: "lp_pick"; created: string; lp: string; key: string; picked: boolean }
   | { v: 1; id: string; kind: "lp_submit"; created: string; lp: string; plan_hash: string }
@@ -24,6 +31,12 @@ export type Payload =
 
 const uuid = () => (globalThis.crypto as Crypto).randomUUID();
 const head = (now: Date, id: string) => ({ v: 1 as const, id, created: now.toISOString() });
+
+export const orderNew = (agent: OrderAgent, text: string, card: OrderCard | null, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "twm_order_new", agent, text: text.trim().slice(0, 4000), card });
+export const orderChange = (order: string, agent: OrderAgent, text: string, now = new Date(), id = uuid()): Payload =>
+  ({ ...head(now, id), kind: "twm_order_edit", order, agent, text: text.trim().slice(0, 4000) });
+export const orderUndo = (order: string, now = new Date(), id = uuid()): Payload => ({ ...head(now, id), kind: "twm_order_delete", order });
 
 export const queueAnswer = (qid: string, answer: string, now = new Date(), id = uuid()): Payload =>
   ({ ...head(now, id), kind: "twm_queue", qid, answer: answer.trim() });
@@ -89,7 +102,7 @@ export async function sendToInbox(remote: Remote, p: Payload): Promise<string> {
 /** "Sent, waiting for Bench": remembered per item for a few hours, so a rejected answer can be tried again. */
 export const SENT_TTL_MS = 3 * 3600 * 1000;
 export type Sent = Record<string, number>;
-export const sentKey = (kind: "q" | "d" | "p" | "s" | "h", id: string, qid = "") => `${kind}:${id}${qid ? `:${qid}` : ""}`;
+export const sentKey = (kind: "q" | "d" | "p" | "s" | "h" | "o", id: string, qid = "") => `${kind}:${id}${qid ? `:${qid}` : ""}`;
 export const isWaiting = (sent: Sent, key: string, now = Date.now()) => now - (sent[key] ?? 0) < SENT_TTL_MS;
 export const pruneSent = (sent: Sent, now = Date.now()): Sent =>
   Object.fromEntries(Object.entries(sent).filter(([, t]) => now - t < SENT_TTL_MS));

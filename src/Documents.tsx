@@ -6,6 +6,7 @@ import { useSent } from "./Answer.tsx";
 import { freshOnFail } from "./lib/fresh.ts";
 import Comment, { FEEDBACK_FILES } from "./Comment.tsx";
 import type { Sender } from "./Answer.tsx";
+import { OrderButton } from "./Orders.tsx";
 
 const PdfReader = lazy(() => freshOnFail(() => import("./PdfReader.tsx")));   // pdf.js loads only when a document is opened
 const FIRST = 5;
@@ -61,11 +62,11 @@ export default function Documents({ t, send, can }: { t: Twm; send: Sender; can:
       <h2>Documents ({docs.length}{unread ? `, ${unread} to read` : ""})</h2>
       <div className="folds">
         {(all ? docs : docs.slice(0, Math.max(FIRST, unread))).map((d) => (
-          <button className="doc" key={d.id} onClick={() => { setErr(""); setOpen(d); }}>
+          <div className="doc-line" key={d.id}><button className="doc" onClick={() => { setErr(""); setOpen(d); }}>
             <span className={`doc-dot${ask(d) ? " on" : ""}`} aria-label={ask(d) ? "to read" : undefined} />
             <span className="doc-t">{d.title}</span>
             <span className="fold-r">{[d.group, dayLabel(d.date)].filter(Boolean).join(" · ")}</span>
-          </button>))}
+          </button><OrderButton kind="doc" id={d.id} title={d.title} detail={d.group} /></div>))}
         {docs.length > Math.max(FIRST, unread) ? <button className="doc doc-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `All ${docs.length} documents`}</button> : null}
       </div>
       {held.length ? <div className="meta">Desktop only: {held.map((x) => `${x.title} (${x.why})`).join(", ")}</div> : null}

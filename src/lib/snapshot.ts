@@ -27,6 +27,10 @@ export interface Timeline12 {
   months23?: TlRow[]; quarters?: { title: string; items: TlBullet[] }[]; critical?: TlBullet[];
 }
 export interface DeskQuestion { id: string; section: string; text: string; why: string; lean: string; options: string[]; answer: { choice: string; note: string } | null }
+export interface TwmOrder {
+  id: string; agent: "cto" | "cio" | "cmo" | "coo"; agent_label: string; text: string; about: string; created: string;
+  status: "waiting" | "running" | "done" | "not_done"; when: string; summary: string; report: string; files: string[]; reason: string; editable: boolean;
+}
 export interface Desk { available: boolean; id?: string; kind?: string; title?: string; intro?: string; due?: string; questions?: DeskQuestion[] }
 export interface BoardBlock { goal: string; done: string; status: string; status_text: string }
 export interface BoardSeg { start: string; end: string; blocks: Record<string, BoardBlock | string | string[]> }
@@ -82,6 +86,8 @@ export interface Twm {
   timeline?: Timeline12;
   decisions_waiting?: { id: string; q: string; due: string; class?: string; default?: string; answer?: string; body?: string[]; meaning?: string }[];
   desk?: Desk;
+  /** His orders for tonight and what came of them (Bench src/twm_orders.py). */
+  orders?: { agents: { id: string; label: string }[]; orders: TwmOrder[] };
   decisions_recent?: { id: string; status: string; q: string; body?: string[]; answer?: string; meaning?: string }[];
   decisions_council?: string[];
   /** What waits on him and what last night did (Bench src/twm_brief.py, 2026-12-29). */

@@ -14,6 +14,7 @@ import { deskDue, stateMark } from "./lib/status.ts";
 import type { Mark } from "./lib/status.ts";
 import { ageOf, hero, sections, shortDay } from "./lib/twm.ts";
 import type { TwmItem } from "./lib/twm.ts";
+import { OrderButton } from "./Orders.tsx";
 
 const PdfReader = lazy(() => freshOnFail(() => import("./PdfReader.tsx")));
 const SHOWN = 3;   // rows of one heading before "All n"
@@ -21,7 +22,7 @@ const SHOWN = 3;   // rows of one heading before "All n"
 export const Head = ({ t, r }: { t: string; r?: string }) => <div className="sc-row-h"><h2>{t}</h2>{r ? <span className="meta">{r}</span> : null}</div>;
 
 /** One line that opens in place: a colour bar, two words about its age, the question, and what happens if he says nothing. */
-export function Row({ bar, age, title, meta, mark, children }: { bar?: string; age?: [string, string] | null; title: string; meta?: ReactNode; mark?: Mark; children: ReactNode }) {
+export function Row({ bar, age, title, meta, mark, order, children }: { bar?: string; age?: [string, string] | null; title: string; meta?: ReactNode; mark?: Mark; order?: { kind: string; id: string; detail?: string; who?: string }; children: ReactNode }) {
   return (
     <details className={mark?.tone ? `sc-act tw-row tone-${mark.tone}` : "sc-act tw-row"}>
       <summary>
@@ -29,6 +30,7 @@ export function Row({ bar, age, title, meta, mark, children }: { bar?: string; a
         {age ? <span className="sc-date"><small>{age[0]}</small><b>{age[1]}</b></span> : null}
         <span className="sc-what2"><span className="tw-t">{title}</span>{meta ? <span className="meta">{meta}</span> : null}</span>
         {mark?.tag ? <span className="tag">{mark.tag}</span> : null}
+        {order ? <OrderButton title={title} {...order} /> : null}
       </summary>
       <div className="sc-act-b">{children}</div>
     </details>
@@ -154,11 +156,12 @@ export default function ForYou({ t, items, needs, send, can, now }: { t: Twm; it
       body = q ? <><QueueCard q={q} send={send} can={can} /><Foot src={`Decision ${q.id}`} item={t.actions?.items?.find((a) => a.qid === q.id)?.title ?? q.q} /></> : null;
     } else {
       const c = needs.find((x) => x.id === i.id);
-      body = c ? <>{i.rest ? <p className="tw-rest">{i.rest}</p> : null}<NeedCardRow c={c} now={now} send={send} can={can} /></> : null;
+      body = c ? <>{i.rest ? <p className="tw-rest">{i.rest}</p> : null}<NeedCardRow c={c} now={now} send={send} can={can} noOrder /></> : null;
     }
     return (
       <Row key={`${i.t}:${i.id}`} bar={i.group === "due" ? "due" : i.group === "waits" ? "bad" : "navy"} age={ageOf(i, now)} title={i.head}
-        meta={i.say ? <><b>{i.label}:</b> {i.say}</> : null} mark={m.tone ? m : undefined}>{body}</Row>
+        meta={i.say ? <><b>{i.label}:</b> {i.say}</> : null} mark={m.tone ? m : undefined}
+        order={{ kind: i.t, id: i.id, detail: [i.rest, i.say].filter(Boolean).join(" ") }}>{body}</Row>
     );
   };
 
@@ -177,7 +180,7 @@ export default function ForYou({ t, items, needs, send, can, now }: { t: Twm; it
         </div>))}
       {t.decisions_council?.length ? <><Head t="From the council" /><div className="folds">{t.decisions_council.map((q, i) => <div className="fold-line" key={i}>{q}</div>)}</div></> : null}
       {answered.length ? <><Head t="Answered" r="TWM reads it at 11 PM" /><div className="folds">
-        {answered.map((q) => <Row key={q.id} bar="" title={q.text} mark={stateMark("", true, 0)}>
+        {answered.map((q) => <Row key={q.id} bar="" title={q.text} mark={stateMark("", true, 0)} order={{ kind: "answered", id: q.id, detail: [q.answer?.choice, q.answer?.note].filter(Boolean).join(". ") }}>
           <div className="need-fact"><b>Your answer</b>{[q.answer?.choice, q.answer?.note].filter(Boolean).join(". ")}</div></Row>)}
       </div></> : null}
       {t.actions?.hidden_private ? <div className="meta">{t.actions.hidden_private} more on the desktop</div> : null}

@@ -7,13 +7,14 @@ import type { Sender } from "./Answer.tsx";
 import RowActions, { taskKey } from "./RowActions.tsx";
 import { ageMark, stateMark } from "./lib/status.ts";
 import { AskSend, AskThread, SourcePanel, useAskOn } from "./Ask.tsx";
+import { OrderButton } from "./Orders.tsx";
 
 const SENT = "Sent. Bench applies it within 15 minutes.";   // HiddenKinds
 
 /** One thing that waits on Wade, the same shape on every surface (Bench src/needs.py, 2026-12-24): area and status; title;
     what the choice does or asks; what follows. "Details" opens the facts, the source text and the links. The buttons and
     the comment box are the whole interface: no line ever says how to approve or whom to tell. */
-export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; now: number; send: Sender; can: boolean; go?: (t: "twm" | "school") => void }) {
+export default function NeedCardRow({ c, now, send, can, go, noOrder }: { c: NeedCard; now: number; send: Sender; can: boolean; go?: (t: "twm" | "school") => void; noOrder?: boolean }) {
   const f = cardFace(c, now);
   const acts = c.actions ?? [];
   const typed = acts.some((a) => a.do === "answer");     // a TWM interview card: the box is the answer
@@ -48,6 +49,7 @@ export default function NeedCardRow({ c, now, send, can, go }: { c: NeedCard; no
     <div className={`card need${c.private ? " private" : ""}${m.tone ? ` tone-${m.tone}` : ""}`}>
       <div className="need-area"><b>{f.area}</b>{m.tag ? <span className="tag">{m.tag}</span> : <span>{f.status}</span>}</div>
       <div className="t">{c.title}</div>
+      {twm && !noOrder ? <OrderButton kind="need" id={c.id} title={c.title} detail={c.does ?? c.context} /> : null}
       {c.steps?.length && !f.does ? <ol className="need-steps">{c.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : f.does ? <div className="need-does">{f.does}</div> : null}
       {c.then ? <div className="need-then"><b>Then:</b> {c.then}</div> : null}
       {c.decided && <div className="meta warn">You chose “{c.decided.label}” on {c.decided.at}; it is still listed.</div>}

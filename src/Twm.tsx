@@ -4,6 +4,7 @@ import TwmBoard from "./TwmBoard.tsx";
 import Documents from "./Documents.tsx";
 import Fold from "./Fold.tsx";
 import ForYou from "./TwmYou.tsx";
+import { OrderList } from "./Orders.tsx";
 import TwmStatus, { lastNight, whatNext } from "./TwmStatus.tsx";
 import { useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
@@ -100,7 +101,7 @@ type View = "you" | "status" | "plan" | "docs";
 const VIEWS: [View, string][] = [["you", "For you"], ["status", "Status"], ["plan", "Plan"], ["docs", "Documents"]];
 
 /** The TWM tab, four views: what waits on him, how things stand, the plan, and every document. */
-export default function TwmView({ t, send, can, needs, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
+export default function TwmView({ t, send, can, needs, now, applied = [] }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number; applied?: string[] }) {
   const { at } = useSent();
   const [view, setView] = useState<View>("you");
   if (!t.available) return <div className="empty">TWM data isn't available.</div>;
@@ -122,6 +123,7 @@ export default function TwmView({ t, send, can, needs, now }: { t: Twm; send: Se
         {held.n ? <div className="state banner tone-sent"><b>⏳ {held.n} answer{held.n === 1 ? "" : "s"} sent, not accepted yet.</b> {held.running
           ? "TWM is running; your computer takes them when that run ends." : "Your computer checks every 15 minutes."}</div> : null}
         {view === "you" ? <>
+          <OrderList orders={t.orders?.orders} applied={applied} send={send} />
           <ForYou t={t} items={b.items} needs={needs} send={send} can={can} now={now} />
           {last ? <button className="card sc-tap tw-status" onClick={() => go("status")}>
             <span className="sc-what2"><span className="t"><i className={`sdot ${night.tone}`} />Last night, {longDay(last.date)}</span><span className="meta">{night.say}. {whatNext(t)}</span></span></button> : null}

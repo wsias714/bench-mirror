@@ -1,5 +1,6 @@
 import Projects from "./Projects.tsx";
 import { onThisDay, setInboxMarks } from "./lib/status.ts";
+import { OrderSheet, setOrdersOffered } from "./Orders.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SNAPSHOT_PATH } from "./config.ts";
 import { resetApp } from "./Boundary.tsx";
@@ -79,6 +80,7 @@ const HkCard = ({ h }: { h: Housekeeping }) => (
 );
 function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t: Tab) => void }) {
   setInboxMarks(s.inbox);                 // before any card draws: what Bench holds or refused
+  setOrdersOffered(isConnected() && !!s.inbox?.accepts?.includes("twm_order_new"));
   if (tab === "state") return <StateView s={s} now={now} />;
   if (tab === "today") return <TodayView s={s} now={now} send={sendAnswer} can={isConnected()} go={go} />;
   if (tab === "deck") return s.deck.length ? <>{s.deck.map((c) => <CardRow key={c.id} c={c} />)}</> : <Empty text="Deck is clear." />;
@@ -97,7 +99,7 @@ function Body({ tab, s, now, go }: { tab: Tab; s: Snapshot; now: number; go: (t:
       </>
     );
   }
-  return <TwmView t={s.twm} send={sendAnswer} can={isConnected()} needs={s.needs?.twm_items ?? []} now={now} />;
+  return <TwmView t={s.twm} send={sendAnswer} can={isConnected()} needs={s.needs?.twm_items ?? []} now={now} applied={s.inbox?.applied ?? []} />;
 }
 
 const needsOf = (s: Snapshot | null): number | null => (s?.needs?.available ? s.needs.count ?? 0 : null);
@@ -197,6 +199,7 @@ export default function App() {
         })}
       </nav>
       {tab === "more" ? <MoreView snap={snap} go={pick} settings={() => setSheet(true)} /> : snap ? <Body tab={tab} s={onThisDay(snap, now)} now={now} go={pick} /> : <Empty text={connected ? "Loading…" : "Open Settings to connect Dropbox."} />}
+      <OrderSheet send={sendAnswer} />
       <UndoBar />
       {adding && <QuickAddSheet onClose={() => setAdding(false)} />}
       {sheet && <Settings fb={snap?.your_feedback} onClose={() => setSheet(false)} onChange={() => { setConnected(isConnected()); void load(); }}

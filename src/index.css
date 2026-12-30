@@ -375,3 +375,15 @@ a.btn { display: flex; align-items: center; justify-content: center; flex: 1 1 4
 .tw-grp > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 14px; cursor: pointer; list-style: none; font-weight: 600; font-size: 15px; } .tw-grp > summary::-webkit-details-marker { display: none; }
 .tw-grp > summary > span:first-child { flex: 1; } .tw-grp > summary::after { content: "▾"; color: var(--muted); }
 .tw-grp > .tw-row { border-top: 1px solid var(--line); }
+
+/* Orders for tonight (Orders.tsx) */
+button.ord-btn { flex: none; align-self: center; min-height: 36px; padding: 2px 10px; font-size: 13px; }
+button.ord-new { min-height: 40px; padding: 4px 14px; }
+.ord-agents { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ord-agents button { min-height: 52px; text-align: left; padding: 6px 10px; }
+.ord-agents button b { display: block; } .ord-agents button span { font-size: 12px; opacity: .75; }
+.ord-agents button.on { background: var(--navy); color: var(--bg); }
+.ord-text, .ord-report { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ord-text { max-height: 7.5em; overflow: auto; margin: 4px 0; }
+.doc-line { display: flex; align-items: center; gap: 6px; } .doc-line > .doc { flex: 1 1 auto; min-width: 0; }
+.need > button.ord-btn { float: right; }

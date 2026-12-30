@@ -1,20 +1,17 @@
+import { useState } from "react";
 import Comment, { FEEDBACK_FILES, FeedbackCtx } from "./Comment.tsx";
 import TwmBoard from "./TwmBoard.tsx";
-import OnYourDesk from "./OnYourDesk.tsx";
 import Documents from "./Documents.tsx";
 import Fold from "./Fold.tsx";
-import NeedCardRow from "./NeedCard.tsx";
-import { QueueCard, useSent, openDeskQuestions } from "./Answer.tsx";
-import { ageMark, pendingSummary, stateMark } from "./lib/status.ts";
+import ForYou from "./TwmYou.tsx";
+import TwmStatus, { lastNight, whatNext } from "./TwmStatus.tsx";
+import { useSent } from "./Answer.tsx";
 import type { Sender } from "./Answer.tsx";
+import { pendingSummary } from "./lib/status.ts";
 import { sentKey } from "./lib/inbox.ts";
-import { dayLabel } from "./lib/snapshot.ts";
+import { basicBrief, longDay } from "./lib/twm.ts";
 import type { Delivery, DeliveryRow, NeedCard, TlBullet, Timeline12, Twm } from "./lib/snapshot.ts";
 
-const when = (ts: string) => {
-  const d = new Date(ts.includes("Z") || /[+-]\d\d:\d\d$/.test(ts) ? ts : `${ts}Z`.replace("ZZ", "Z"));
-  return Number.isNaN(d.getTime()) ? ts.slice(0, 16) : ts.slice(5, 10).replace("-", "/") + " " + ts.slice(11, 16);
-};
 const List = ({ items }: { items?: string[] }) => (items?.length ? <ul className="twm-list">{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : null);
 
 const STATUS_CLASS: Record<string, string> = { done: "ok", "on track": "ok", "at risk": "warn", late: "bad", blocked: "bad", "not started": "dim" };
@@ -99,98 +96,62 @@ function TimelineView({ t }: { t?: Timeline12 }) {
   );
 }
 
-/** The TWM tab: what needs him, the open questions, every document, then everything else under Status. */
-export default function TwmView({ t, send, can, needs: all, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
-  const { waiting, at } = useSent();
+type View = "you" | "status" | "plan" | "docs";
+const VIEWS: [View, string][] = [["you", "For you"], ["status", "Status"], ["plan", "Plan"], ["docs", "Documents"]];
+
+/** The TWM tab, four views: what waits on him, how things stand, the plan, and every document. */
+export default function TwmView({ t, send, can, needs, now }: { t: Twm; send: Sender; can: boolean; needs: NeedCard[]; now: number }) {
+  const { at } = useSent();
+  const [view, setView] = useState<View>("you");
   if (!t.available) return <div className="empty">TWM data isn't available.</div>;
-  // While the Sunday long form is open it holds the interview questions, so they are not listed a second time.
-  const longForm = !!t.desk?.available && !!t.desk.id?.endsWith("-survey") && openDeskQuestions(t.desk, waiting).length > 0;
-  const needs = longForm ? all.filter((c) => c.kind !== "twm_interview") : all;
-  const f = t.failures, h = t.health, d = t.digest, lr = t.last_run;
+  const b = t.brief ?? basicBrief(t, needs);      // without Bench's list (an older copy), everything can still be answered
   const bad = ["failed", "stopped", "missed"].includes(t.night?.level ?? "");
-  const queue = t.decisions_waiting ?? [], council = t.decisions_council ?? [];
-  const sent = (c: NeedCard) => waiting(sentKey("d", "act", c.id));
-  const left = needs.filter((c) => !sent(c)).length + queue.filter((q) => !q.answer && !waiting(sentKey("q", q.id))).length + council.length;
-  const keys = [
-    ...(t.desk?.available ? (t.desk.questions ?? []).filter((q) => !q.answer).map((q) => sentKey("d", t.desk?.id ?? "", q.id)) : []),
-    ...queue.filter((q) => !q.answer).map((q) => sentKey("q", q.id)),
-    ...needs.map((c) => sentKey("d", "act", c.id)),
-  ];
+  const keys = b.items.map((i) => (i.t === "desk" ? sentKey("d", i.set ?? "", i.id) : i.t === "decision" ? sentKey("q", i.id)
+    : i.t === "task" ? sentKey("p", `act:${i.id}`) : sentKey("d", "act", i.id)));
   const held = pendingSummary(keys.map((k) => [k, at(k)]));
+  const night = lastNight(t, b), last = b.nights.at(-1);
+  const go = (v: View) => { setView(v); window.scrollTo(0, 0); };
   return (
     <FeedbackCtx.Provider value={{ items: t.feedback ?? [], send, can }}>
-      {bad && <p className="err">{t.night?.line}</p>}
-      {t.paused && !bad && <p className="err">TWM is paused (kill switch on).</p>}
-      {held.n ? <div className="state banner tone-sent"><b>⏳ {held.n} answer{held.n === 1 ? "" : "s"} sent, not accepted yet.</b> {held.running
-        ? "TWM is running; your computer takes them when that run ends." : "Your computer checks every 15 minutes."}</div> : null}
-      <OnYourDesk t={t} send={send} can={can} />
-
-      {needs.length + queue.length + council.length ? <>
-        <h2>Open questions ({left})</h2>
-        <div className="folds">
-          {queue.map((q) => (
-            <Fold key={q.id} title={q.q} right={dayLabel(q.due) || q.due} mark={stateMark(sentKey("q", q.id), !!q.answer, at(sentKey("q", q.id)), ageMark(q.due, undefined, now))}>
-              <QueueCard q={q} send={send} can={can} />
-              <Comment file={FEEDBACK_FILES.delivery} where="On your desk" item={t.actions?.items?.find((a) => a.qid === q.id)?.title ?? q.q} />
-            </Fold>))}
-          {needs.map((c) => <Fold key={c.id} title={c.title} mark={stateMark(sentKey("d", "act", c.id), false, at(sentKey("d", "act", c.id)), ageMark(c.due, c.since, now))}><NeedCardRow c={c} now={now} send={send} can={can} /></Fold>)}
-          {council.map((q, i) => <div className="fold-line" key={i}>{q}</div>)}
-        </div></> : null}
-
-      <Documents t={t} send={send} can={can} />
-
-      <h2>Status</h2>
-      <div className="folds">
-        <Fold title={(!bad && t.night?.line) || "Last night"} right={t.running ? "running" : ""}>
-          <div className="card">
-            <div className="t">Weekly report: {t.weekly_verdict || "none in the latest digest"}</div>
-            <div className="meta">Next run {t.next_run ? t.next_run.replace(/^\w+ \d{4}-/, "").replace(/ P[DS]T/, "").replace(/:00$/, "") : "?"} · {f?.consecutive ?? "?"} of {f?.stop_after ?? "?"} failures before it stops</div>
-            {lr && <div className="meta">Last run {when(lr.ts)}: <span className={lr.ok ? "ok" : "bad"}>{lr.ok ? "ok" : "failed"}</span>{lr.moved != null ? `, ${lr.moved} moved` : ""}{lr.ended ? ` · ${lr.ended}` : ""}</div>}
-          </div>
-          {d?.notices?.map((n, i) => <p key={i} className="bad"><b>{n}</b></p>)}
-          <div className="card">
-            {d?.by_role && Object.keys(d.by_role).length
-              ? Object.entries(d.by_role).map(([role, rows]) => <div key={role}>{role !== "OTHER" && <div className="eyebrow">{role}</div>}<List items={rows} /></div>)
-              : <List items={d?.moved} />}
-            {!d?.moved?.length && !Object.keys(d?.by_role ?? {}).length && <div className="meta">Nothing moved.</div>}
-            {d?.next?.length ? <><div className="eyebrow">Next</div><List items={d.next} /></> : null}
-            {d?.health && <div className="meta"><b>Health:</b> {d.health}</div>}
-          </div>
-          {t.history?.length ? <><div className="eyebrow">Overnight runs</div>
-            {t.history.map((r) => (
-              <div className="card" key={r.ts}>
-                <div className="t">{when(r.ts)} <span className={r.ok ? "ok" : "bad"}>{r.ok ? "ok" : "failed"}</span></div>
-                <div className="meta">{r.plan_only ? "plan only" : "full cycle"} · {r.moved ?? "?"} moved{r.mins != null ? ` · ${r.mins} min` : ""}{r.calls != null ? ` · ${r.calls} calls` : ""}{r.cost != null ? ` · $${r.cost.toFixed(2)} compute` : ""}</div>
-                {r.ended && <div className="meta">{r.ended}</div>}
-              </div>))}</> : null}
-        </Fold>
-        <Fold title="Plan and timeline">
+      <div className="sc tw">
+        <div className="sc-views" role="group" aria-label="TWM views">
+          {VIEWS.map(([k, label]) => <button key={k} className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => go(k)}>{label}</button>)}
+        </div>
+        {bad && view === "you" && <p className="err">{t.night?.line}</p>}
+        {t.paused && !bad && <p className="err">TWM is paused. It won't run until you resume it on the desktop.</p>}
+        {held.n ? <div className="state banner tone-sent"><b>⏳ {held.n} answer{held.n === 1 ? "" : "s"} sent, not accepted yet.</b> {held.running
+          ? "TWM is running; your computer takes them when that run ends." : "Your computer checks every 15 minutes."}</div> : null}
+        {view === "you" ? <>
+          <ForYou t={t} items={b.items} needs={needs} send={send} can={can} now={now} />
+          {last ? <button className="card sc-tap tw-status" onClick={() => go("status")}>
+            <span className="sc-what2"><span className="t"><i className={`sdot ${night.tone}`} />Last night, {longDay(last.date)}</span><span className="meta">{night.say}. {whatNext(t)}</span></span></button> : null}
+          {b.reading ? <><div className="sc-row-h"><h2>To read</h2><span className="meta">no reply needed</span></div>
+            <div className="folds"><button className="sc-link" onClick={() => go("docs")}><span className="sc-what2"><span>{b.reading} paper{b.reading === 1 ? "" : "s"} from TWM</span>
+              <span className="meta">Nothing happens if you skip them.</span></span></button></div></> : null}
+        </> : null}
+        {view === "status" ? <TwmStatus t={t} b={b} /> : null}
+        {view === "plan" ? <>
           <TwmBoard b={t.board} surfaces={t.surfaces} />
           {t.plan && <div className="card">
             {t.plan.goal && <div>{t.plan.goal}</div>}
-            <div className="eyebrow">Where things stand {t.plan.updated ? `· ${t.plan.updated}` : ""}</div>
+            <div className="meta"><b>Where things stand</b> {t.plan.updated}</div>
             <List items={t.plan.standing} />
           </div>}
-          <TimelineView t={t.timeline} />
-        </Fold>
-        {t.delivery?.available && <Fold title="Delivery plan"><DeliveryView d={t.delivery} /></Fold>}
-        {t.decisions_recent?.length ? <Fold title="Recently settled" right={String(t.decisions_recent.length)}>
-          {t.decisions_recent.slice().reverse().map((q) => (
-            <div className="card" key={q.id}>
-              <div className="t">{q.id} · {q.status}</div>
-              <div className="meta">{q.q}</div>
-              {q.body?.length ? <div className="meta">{q.body.map((b, i) => <div key={i}>{b}</div>)}</div> : null}
-              {q.answer ? <div className="meta"><b>Your answer:</b> {q.answer}</div> : null}
-              {q.meaning ? <div className="meta"><i>{q.meaning}</i></div> : null}
-            </div>))}</Fold> : null}
-        {h && Object.keys(h).length ? <Fold title="Build health" right={h.green ? "green" : "red"}>
-          <div className="card">
-            <div className="t"><span className={h.green ? "ok" : "bad"}>{h.green ? "Gate green" : `Gate red${h.first_failure ? ` (${h.first_failure})` : ""}`}</span> · {h.tier} · {h.head}</div>
-            <div className="meta">Phase {h.phase.current ?? "?"} of {h.phase.total ?? "?"}{h.phase.title ? ` — ${h.phase.title}` : ""}</div>
-            <div className="meta">{h.probes_total != null ? `${h.probes_total - h.probes_red}/${h.probes_total} probes green` : ""}{h.pivots ? ` · ${h.pivots} open pivot` : ""} · gate run {h.at.replace("T", " ")}</div>
-            {h.checks.length > 0 && <div className="checks">{h.checks.map((c) => <span key={c.id} className={`chip ${c.status === "pass" ? "ok" : c.status === "skip" ? "" : "bad"}`}>{c.id}</span>)}</div>}
-            {h.unmerged.length > 0 && <><div className="eyebrow">Branches awaiting review</div>{h.unmerged.map((b, i) => <div className="meta" key={i}>◆ {b.headline} · {b.date}</div>)}</>}
-          </div></Fold> : null}
+          <div className="folds">
+            {t.timeline?.available ? <Fold title="12-month timeline"><TimelineView t={t.timeline} /></Fold> : null}
+            {t.delivery?.available && <Fold title="Delivery plan"><DeliveryView d={t.delivery} /></Fold>}
+            {t.decisions_recent?.length ? <Fold title="Recently settled" right={String(t.decisions_recent.length)}>
+              {t.decisions_recent.slice().reverse().map((q) => (
+                <div className="card" key={q.id}>
+                  <div className="t">{q.id}, {q.status}</div>
+                  <div className="meta">{q.q}</div>
+                  {q.body?.length ? <div className="meta">{q.body.map((x, i) => <div key={i}>{x}</div>)}</div> : null}
+                  {q.answer ? <div className="meta"><b>Your answer:</b> {q.answer}</div> : null}
+                  {q.meaning ? <div className="meta"><i>{q.meaning}</i></div> : null}
+                </div>))}</Fold> : null}
+          </div>
+        </> : null}
+        {view === "docs" ? <Documents t={t} send={send} can={can} /> : null}
       </div>
     </FeedbackCtx.Provider>
   );

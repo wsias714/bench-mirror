@@ -1,3 +1,4 @@
+import type { TwmBrief } from "./twm.ts";
 /* The snapshot Bench writes (src/mirror.py, schema 1) and the pure helpers the UI uses.
    Kept free of browser imports so it runs under `node --test`. */
 export interface Ev { id: string; title: string; domain: string; due: string; days: number | null; bucket: string; notes?: number; noted?: string; note_list?: { at: string; by: string; text: string }[]; respaced_from?: string; /** Bench can complete it (a registry row or an Asana task). */ done?: boolean; /** The last day Later may hide it until; absent when it is due now. */ later_max?: string }
@@ -83,6 +84,8 @@ export interface Twm {
   desk?: Desk;
   decisions_recent?: { id: string; status: string; q: string; body?: string[]; answer?: string; meaning?: string }[];
   decisions_council?: string[];
+  /** What waits on him and what last night did (Bench src/twm_brief.py, 2026-12-29). */
+  brief?: TwmBrief;
 }
 export interface HsSubject { subject: string; logged: number; scheduled: number; target: number; expected: number }
 export interface HsDay { date: string; weekday: string; total: number; confirmed: number; pending: number; minutes: number; work_sample: boolean }

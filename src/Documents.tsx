@@ -40,9 +40,10 @@ export default function Documents({ t, send, can }: { t: Twm; send: Sender; can:
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const docs = twmDocs(t).filter((d) => !isDesign(d));
+  const all_docs = twmDocs(t).filter((d) => !isDesign(d));
   const designs = designDocs(t).length;
   const ask = (d: TwmDoc) => (t.actions?.items ?? []).find((a) => a.kind === "pdf" && a.id === d.id && !waiting(sentKey("p", `act:${a.id}`)));
+  const docs = [...all_docs.filter((d) => ask(d)), ...all_docs.filter((d) => !ask(d))];   // the ones to read come first, newest first
   const held = t.documents?.held ?? [];
   if (!docs.length && !held.length && !designs) return null;
   const a = open ? ask(open) : undefined;
@@ -59,13 +60,13 @@ export default function Documents({ t, send, can }: { t: Twm; send: Sender; can:
       {designs ? <><h2>Page designs ({designs})</h2><Designs t={t} can={can} /></> : null}
       <h2>Documents ({docs.length}{unread ? `, ${unread} to read` : ""})</h2>
       <div className="folds">
-        {(all ? docs : docs.slice(0, FIRST)).map((d) => (
+        {(all ? docs : docs.slice(0, Math.max(FIRST, unread))).map((d) => (
           <button className="doc" key={d.id} onClick={() => { setErr(""); setOpen(d); }}>
             <span className={`doc-dot${ask(d) ? " on" : ""}`} aria-label={ask(d) ? "to read" : undefined} />
             <span className="doc-t">{d.title}</span>
             <span className="fold-r">{[d.group, dayLabel(d.date)].filter(Boolean).join(" · ")}</span>
           </button>))}
-        {docs.length > FIRST ? <button className="doc doc-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `All ${docs.length} documents`}</button> : null}
+        {docs.length > Math.max(FIRST, unread) ? <button className="doc doc-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `All ${docs.length} documents`}</button> : null}
       </div>
       {held.length ? <div className="meta">Desktop only: {held.map((x) => `${x.title} (${x.why})`).join(", ")}</div> : null}
       {open && (

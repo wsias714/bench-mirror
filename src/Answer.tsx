@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { deskAnswers, isWaiting, pruneSent, queueAcceptDefault, queueAnswer, sentKey } from "./lib/inbox.ts";
+import { isWaiting, pruneSent, queueAcceptDefault, queueAnswer, sentKey } from "./lib/inbox.ts";
 import type { Payload, Sent } from "./lib/inbox.ts";
 import { outbox } from "./lib/sendAnswer.ts";
-import type { Desk, Twm } from "./lib/snapshot.ts";
-import { deskDue, isPending, stateMark } from "./lib/status.ts";
+import type { Twm } from "./lib/snapshot.ts";
+import { isPending, stateMark } from "./lib/status.ts";
 import type { Mark } from "./lib/status.ts";
-import Fold from "./Fold.tsx";
 
 /** Send one payload; resolves to "" on success or a readable message. */
 export type Sender = (p: Payload) => Promise<string>;
@@ -95,60 +94,3 @@ export function QueueCard({ q, send, can }: { q: NonNullable<Twm["decisions_wait
     </div>
   );
 }
-
-/** The open CEO desk set (check-in or long form): one card per question, its reasons one tap away, one Submit. */
-export function DeskCard({ d, send, can }: { d: Desk; send: Sender; can: boolean }) {
-  const { waiting, at, mark } = useSent();
-  const sid = d.id ?? "";
-  const [pick, setPick, clearPick] = useDraft<Record<string, string>>(`desk:${sid}:pick`, {});
-  const [note, setNote, clearNote] = useDraft<Record<string, string>>(`desk:${sid}:note`, {});
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const qs = d.questions ?? [];
-  const open = openDeskQuestions(d, waiting);
-  const ready = Object.fromEntries(open.filter((q) => pick[q.id] || (note[q.id] ?? "").trim())
-    .map((q) => [q.id, { choice: pick[q.id] ?? "", note: (note[q.id] ?? "").trim() }]));
-  const [first] = useState(open[0]?.id);     // the first open question starts open; he opens the rest
-  const submit = async () => {
-    setBusy(true); setErr("");
-    const m = await send(deskAnswers(sid, ready));
-    setBusy(false);
-    if (m) setErr(m); else { Object.keys(ready).forEach((id) => mark(sentKey("d", sid, id))); clearPick(); clearNote(); }
-  };
-  return (
-    <>
-      <div className="folds">{qs.map((q) => {
-        const k = sentKey("d", sid, q.id);
-        const m = stateMark(k, !!q.answer, at(k), ready[q.id] ? { tone: "soon", tag: "Tap Submit", line: "" } : deskDue(d.due));
-        return (
-        <Fold key={q.id} title={q.text} open={q.id === first} mark={m}>
-          {q.section && <div className="eyebrow">{q.section}</div>}
-          <StateLine m={m} />
-          {q.answer ? <div className="meta"><b>Your answer:</b> {[q.answer.choice, q.answer.note].filter(Boolean).join(". ")}</div>
-            : m.tone === "sent" ? null
-            : can ? (
-              <>
-                <div className="opts">{q.options.map((o) => (
-                  <button key={o} className={pick[q.id] === o ? "on" : ""} aria-pressed={pick[q.id] === o} onClick={() => setPick({ ...pick, [q.id]: pick[q.id] === o ? "" : o })}>{o}</button>))}</div>
-                <input className="ans" value={note[q.id] ?? ""} onChange={(e) => setNote({ ...note, [q.id]: e.target.value })} aria-label="Your own answer or a note" placeholder="Your own answer or a note" maxLength={2000} />
-              </>
-            ) : null}
-          {q.lean || q.why ? (
-            <details className="need-details"><summary>TWM's lean and why</summary>
-              {q.lean && <div className="need-fact"><b>Lean</b>{q.lean}</div>}
-              {q.why && <div className="need-fact"><b>Why</b>{q.why}</div>}
-            </details>) : null}
-        </Fold>);
-      })}</div>
-      {open.length > 0 && can && <button className="primary wide" disabled={busy || !Object.keys(ready).length} onClick={() => void submit()}>Submit {Object.keys(ready).length || ""} answer{Object.keys(ready).length === 1 ? "" : "s"}</button>}
-      {open.length > 0 && !can && <div className="meta">Connect Dropbox in Settings to answer.</div>}
-      {err && <div className="err">{err}</div>}
-      {open.length > 0 && <div className="meta">Unanswered questions run on their lean.</div>}
-      {d.intro && <details className="need-details"><summary>What TWM wrote</summary><p className="meta">{d.intro}</p></details>}
-    </>
-  );
-}
-
-/** The desk set's questions still waiting for him: not answered in the snapshot, not just sent from this phone. */
-export const openDeskQuestions = (d: Desk | undefined, waiting: (key: string) => boolean) =>
-  (d?.available ? d.questions ?? [] : []).filter((q) => !q.answer && !waiting(sentKey("d", d?.id ?? "", q.id)));

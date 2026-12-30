@@ -67,8 +67,6 @@ export default function TwmBoard({ b, surfaces }: { b?: Board; surfaces?: Surfac
   return (
     <>
       <div className="board-strip">
-        <div className="card"><div className="eyebrow">Your decisions</div><b className={st.decisions.total ? "warn" : "ok"}>{st.decisions.total}</b>
-          <div className="meta">{st.decisions.queue} queued · {st.decisions.desk} on the desk</div></div>
         <div className="card"><div className="eyebrow">This sprint</div>{sp ? <><b>{sp.n}</b> <span className="meta">day {sp.day} of {sp.of}</span>
           <div className="meta">{sp.goals.map((q) => <span key={q.lane}><span className={sdot(q.status)} /> {q.lane.split(" ")[0]} </span>)}</div></> : <b>-</b>}</div>
         <div className="card"><div className="eyebrow">Next milestone</div>{ms ? <><b>{ms.days}</b> <span className="meta">days</span>

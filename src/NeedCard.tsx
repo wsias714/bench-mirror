@@ -110,7 +110,7 @@ export function HiddenKinds({ list, send, can }: { list: { id: string; label: st
   const show = async (id: string) => { const m = await send(needAct(id, "unmute")); if (m) setErr(m); else { setErr(""); mark(sentKey("d", "unmute", id)); } };
   return (
     <details className="need-upkeep">
-      <summary className="meta"><b>Hidden kinds ({list.length})</b></summary>
+      <summary className="meta"><b>Hidden ({list.length})</b></summary>
       {list.map((m) => (
         <div className="need-hidden" key={m.id}>
           <span>{m.label}{m.count ? ` (${m.count} now)` : ""}</span>

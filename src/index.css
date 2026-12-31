@@ -26,7 +26,8 @@ input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 
 .tabs button { flex: 1 1 0; max-width: 128px; min-height: 54px; padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 14px; white-space: nowrap; border-top: 3px solid transparent; }
 .tabs sup { font-size: 11px; margin-left: 2px; color: var(--warn); font-weight: 700; }
 .tabs button.on { color: var(--navy); font-weight: 700; border-top-color: var(--navy); }
-.morelist { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .morelist button { text-align: left; min-height: 54px; font-size: 16px; } .morelist sup { margin-left: 4px; color: var(--warn); font-weight: 700; }
+.morelist { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .morelist button { text-align: left; min-height: 54px; font-size: 16px; } .morelist a.btn { display: flex; align-items: center; justify-content: space-between; } .morelist a.btn::after { content: "↗"; color: var(--accent); }
+.morelist sup { margin-left: 4px; color: var(--warn); font-weight: 700; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 6px; margin: 0 0 8px; overflow-wrap: anywhere; }
 .card.need { border-left: 5px solid var(--warn); background: var(--need); }
 .t { font-weight: 600; }

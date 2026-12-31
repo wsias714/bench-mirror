@@ -312,6 +312,7 @@ export interface Snapshot {
   deck: Card[]; week: Ev[]; twm: Twm; homeschool?: Homeschool; state?: StateView;
   threads: { as_of: string; error: string; needs_you: number; items: Thread[]; areas?: { name: string; quiet: string[]; projects?: { key: string; label?: string; next: string; stale: boolean; items?: { text: string; yours: boolean }[] }[] }[]; pass?: PassRow[]; housekeeping?: Housekeeping | null };
   needs?: Needs;
+  app_links?: { name: string; url: string }[];       // his apps' addresses (Bench src/app_links.py)
   your_feedback?: { available: boolean; items?: { app: string; text: string; state: string; sent: string }[]; hidden?: number };
   inbox: { dir: string; accepts: string[]; applied: string[]; waiting?: { key: string; why: string }[]; refused?: { key: string; why: string; at: string }[] };
 }

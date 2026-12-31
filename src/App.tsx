@@ -218,6 +218,9 @@ function MoreView({ snap, go, settings }: { snap: Snapshot | null; go: (t: Tab) 
         <button key={k} onClick={() => go(k)}>{label}{tabBadge(snap, k) ? <sup>{tabBadge(snap, k)}</sup> : null}</button>))}
       <button onClick={openFeedback}>Send feedback</button>
       <button onClick={settings}>Settings</button>
+      {snap?.app_links?.length ? <h2>App links</h2> : null}
+      {snap?.app_links?.filter((a) => a.url.startsWith("https://")).map((a) => (
+        <a key={a.url} className="btn" href={a.url} target="_blank" rel="noopener noreferrer">{a.name}</a>))}
     </div>
   );
 }

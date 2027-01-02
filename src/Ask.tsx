@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { describeError, dropboxRemote, isConnected } from "./lib/dropbox.ts";
 import { askCard, startThread } from "./lib/inbox.ts";
-import { THREADS_PATH, anyWaiting, parseSource, parseThreads, prunePending, sourcePath, split, turnLine, turnsOf } from "./lib/ask.ts";
+import { THREADS_PATH, anyWaiting, offerThread, parseSource, parseThreads, prunePending, sourcePath, split, turnLine, turnsOf } from "./lib/ask.ts";
 import type { AskDo, Pending, Source, Threads, Turn } from "./lib/ask.ts";
 import { parseAdded, pruneAdds } from "./lib/quickadd.ts";
 import type { Added, QuickPayload } from "./lib/quickadd.ts";
@@ -76,24 +76,59 @@ export function AskSend({ id, text, send, bare, label = "Send", onSent }: { id: 
   );
 }
 
-const TurnRow = ({ t }: { t: Turn }) => (
-  <div className="ask-turn">
-    <div className="ask-q">{t.q || "Have a thread do it"}</div>
-    {t.a ? <div className="ask-a">{t.a}</div> : <div className={t.state === "refused" || t.state === "failed" ? "err" : "meta"} role="status">{turnLine(t)}</div>}
-    {phoneLink(t.link ?? "") ? <a className="btn" href={t.link} target="_blank" rel="noopener noreferrer">Open thread</a> : null}
-  </div>
-);
+/* Which answered turns are open (Wade 2027-01-02: hide/show). An answered turn starts folded; a waiting one is always open. */
+const OPEN_KEY = "bm-ask-open";
+const readOpen = (): Record<string, boolean> => { try { const v: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) || "{}"); return v && typeof v === "object" ? (v as Record<string, boolean>) : {}; } catch { return {}; } };
 
-/** The conversation on one card, newest last; more than two turns fold. */
-export function AskThread({ id }: { id: string }) {
+const TurnRow = ({ t, open, onToggle }: { t: Turn; open: boolean; onToggle: () => void }) => {
+  const folded = !!t.a && !open;
+  return (
+    <div className="ask-turn">
+      <div className="ask-head">
+        <div className="ask-q">{t.q || "Have a thread do it"}</div>
+        {t.a ? <button className="btn" onClick={onToggle}>{folded ? "Show" : "Hide"}</button> : null}
+      </div>
+      {t.a ? (folded ? null : <div className="ask-a">{t.a}</div>) : <div className={t.state === "refused" || t.state === "failed" ? "err" : "meta"} role="status">{turnLine(t)}</div>}
+      {phoneLink(t.link ?? "") ? <a className="btn" href={t.link} target="_blank" rel="noopener noreferrer">Open thread</a> : null}
+    </div>
+  );
+};
+
+/** The conversation on one card, newest last; more than two turns fold. A follow-up box sits under it (same card, earlier turns as context on Bench's side). */
+export function AskThread({ id, send }: { id: string; send: Sender }) {
   const { on, threads, pending } = useStore();
+  const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const all = on ? turnsOf(id, threads, pending) : [];
   if (!all.length) return null;
   const old = all.slice(0, -2);
+  const toggle = (tid: string) => {
+    const next = { ...open, [tid]: !open[tid] };
+    setOpen(next);
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* per-viewer convenience only */ }
+  };
+  const go = async (what: AskDo) => {
+    const p = what === "ask" ? askCard(id, text) : startThread(id, "");
+    setBusy(true); setErr("");
+    const m = await send(p);
+    setBusy(false);
+    if (m) { setErr(m); return; }
+    put({ pending: [...store.pending, { id: p.id, card: id, do: what, q: what === "ask" ? text.trim() : "", at: p.created }] });
+    if (what === "ask") setText("");
+  };
+  const row = (t: Turn) => <TurnRow key={t.id} t={t} open={!!open[t.id]} onToggle={() => toggle(t.id)} />;
   return (
     <div className="ask">
-      {old.length ? <details className="need-details"><summary>Earlier ({old.length})</summary>{old.map((t) => <TurnRow key={t.id} t={t} />)}</details> : null}
-      {all.slice(-2).map((t) => <TurnRow key={t.id} t={t} />)}
+      {old.length ? <details className="need-details"><summary>Earlier ({old.length})</summary>{old.map(row)}</details> : null}
+      {all.slice(-2).map(row)}
+      {offerThread(all) ? <div className="ask-follow"><button disabled={busy} onClick={() => void go("thread")}>Send to thread</button><div className="meta">Sends the card and these answers to a thread. It keeps the usual limits: no sign-in, submit, pay or send.</div></div> : null}
+      <div className="ask-follow">
+        <textarea placeholder="Ask a follow-up" value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="primary" disabled={busy || !text.trim()} onClick={() => void go("ask")}>Ask</button>
+      </div>
+      {err && <div className="err ask-err">{err}</div>}
     </div>
   );
 }

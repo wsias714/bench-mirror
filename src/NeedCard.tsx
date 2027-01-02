@@ -85,7 +85,7 @@ export default function NeedCardRow({ c, now, send, can, go, noOrder }: { c: Nee
       )}
       {waiting(noteKey) ? <div className="meta">Comment sent. Bench files it within 15 minutes.</div> : null}
       {err && <div className="err">{err}</div>}
-      <AskThread id={c.id} />
+      <AskThread id={c.id} send={send} />
       {src ? <SourcePanel id={c.id} /> : null}
       {(c.note_list ?? []).map((n, i) => (
         <div className="fb-note answered" key={i}><span className="eyebrow">{n.at} · {n.by}</span> {n.text}{n.status ? <div className="need-status">{n.status}</div> : null}</div>))}

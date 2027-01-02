@@ -34,7 +34,7 @@ export default function CardNotes({ e, send, can }: { e: Noted; send: Sender; ca
       {(e.note_list ?? []).map((n, i) => (
         <div className="fb-note answered" key={i}><span className="eyebrow">{n.at} · {n.by}</span> {n.text}{n.status ? <div className="need-status">{n.status}</div> : null}</div>))}
       {waiting(key) && <div className="meta">Note sent. Bench files it within 15 minutes.</div>}
-      <AskThread id={e.id} />
+      <AskThread id={e.id} send={send} />
       {src ? <SourcePanel id={e.id} /> : null}
       {open && (
         <>

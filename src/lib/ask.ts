@@ -45,6 +45,10 @@ export const prunePending = (p: Pending[], t: Threads, now = Date.now()): Pendin
 export const turnsOf = (card: string, t: Threads, p: Pending[]): Turn[] =>
   [...(t[card] ?? []), ...prunePending(p, t).filter((x) => x.card === card).map((x) => ({ id: x.id, do: x.do, at: x.at, state: "waiting" as const, q: x.q }))];
 
+/** "Send to thread" is offered after a second answered question, and not once a thread exists (same rule as ask.offer_thread on the server). */
+export const offerThread = (turns: Turn[]): boolean =>
+  turns.filter((t) => t.do === "ask" && t.state === "answered" && !!t.a).length >= 2 && !turns.some((t) => t.do === "thread");
+
 export const anyWaiting = (t: Threads, p: Pending[]): boolean => prunePending(p, t).length > 0 || Object.values(t).flat().some((x) => x.state === "waiting");
 
 /** Bench answers from 03:15 to 22:45 on its own clock (Pacific), wherever the phone is. */
